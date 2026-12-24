@@ -6,10 +6,13 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Notice } from "@/components/shared/notice";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionCard } from "@/components/shared/section-card";
+import { requireUser } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "AI Revision Studio" };
 
-export default function AiStudioPage() {
+export default async function AiStudioPage() {
+  await requireUser();
+
   return (
     <>
       <PageHeader
@@ -23,8 +26,8 @@ export default function AiStudioPage() {
         >
           <EmptyState
             icon={NotebookPen}
-            title="No notes to choose from"
-            description="Notes you write yourself will be listed here."
+            title="Choosing notes is not available yet"
+            description="The notes you write will be listed here, and will never be changed by AI."
             action={
               <ButtonLink href="/notes" variant="outline" size="lg">
                 Go to my notes

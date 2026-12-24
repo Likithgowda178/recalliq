@@ -5,10 +5,13 @@ import { ButtonLink } from "@/components/shared/button-link";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Card } from "@/components/ui/card";
+import { requireUser } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Similar Problems" };
 
-export default function SimilarProblemsPage() {
+export default async function SimilarProblemsPage() {
+  await requireUser();
+
   return (
     <>
       <PageHeader
@@ -20,8 +23,8 @@ export default function SimilarProblemsPage() {
           size="page"
           headingLevel={2}
           icon={Layers}
-          title="No suggestions yet"
-          description="Suggestions are based on problems you have solved, so they start after your first few."
+          title="Not available yet"
+          description="Suggestions will be based on the problems you have solved."
           action={
             <ButtonLink href="/problems" variant="outline" size="lg">
               Go to problems

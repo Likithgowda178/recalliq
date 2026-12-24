@@ -1,71 +1,107 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ProblemTracker } from "@/features/problems/components/problem-tracker";
-import { difficulties, type ProblemListItem } from "@/features/problems/types";
+import { parseProblemListParams } from "@/features/problems/list-params";
+import type { ProblemListItem } from "@/features/problems/types";
 
-const problems: ProblemListItem[] = Array.from({ length: 12 }, (_, index) => ({
-  id: String(index + 1),
-  title: `Problem ${String(index + 1).padStart(2, "0")}`,
-  topic: "Arrays",
-  difficulty: difficulties[index % 3],
-  status: "todo",
+const router = vi.hoisted(() => ({ replace: vi.fn() }));
+const setStatus = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("@/features/problems/actions", () => ({
+  setProblemStatusAction: setStatus,
 }));
 
-const bodyRows = () =>
-  within(screen.getByRole("table")).getAllByRole("row").slice(1);
+const problem: ProblemListItem = {
+  id: "one",
+  title: "Two Sum",
+  platform: "leetcode",
+  topics: ["Arrays", "Hashing"],
+  difficulty: "easy",
+  status: "not_started",
+};
+
+function renderTracker(
+  search = "",
+  { problems = [problem], total = 45, trackedTotal = 60 } = {},
+) {
+  window.history.replaceState(null, "", `/problems${search}`);
+  const params = Object.fromEntries(new URLSearchParams(search));
+  render(
+    <ProblemTracker
+      problems={problems}
+      total={total}
+      trackedTotal={trackedTotal}
+      params={parseProblemListParams(params)}
+      topics={[{ id: "t", slug: "arrays", name: "Arrays" }]}
+    />,
+  );
+}
 
 describe("ProblemTracker", () => {
-  it("says so when there are no problems", () => {
-    render(<ProblemTracker problems={[]} />);
+  beforeEach(() => vi.clearAllMocks());
+
+  it("offers ways to begin when nothing is tracked", () => {
+    renderTracker("", { problems: [], total: 0, trackedTotal: 0 });
     expect(screen.getByText("No problems yet")).toBeDefined();
+    expect(screen.getByRole("link", { name: "Add problem" })).toBeDefined();
     expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("moves between pages", async () => {
-    render(<ProblemTracker problems={problems} />);
-    expect(bodyRows()).toHaveLength(10);
+  it("asks the server for another page and keeps the filters", async () => {
+    renderTracker("?status=solved");
+    expect(screen.getByText("1 to 20 of 45")).toBeDefined();
     await userEvent.click(screen.getByRole("button", { name: "Next page" }));
-    expect(bodyRows()).toHaveLength(2);
-    expect(screen.getByText("11 to 12 of 12")).toBeDefined();
-  });
-
-  it("sorts difficulty from easy to hard", async () => {
-    render(<ProblemTracker problems={problems} />);
-    const header = () =>
-      screen.getByRole("columnheader", { name: "Difficulty" });
-    const button = within(header()).getByRole("button");
-
-    await userEvent.click(button);
-    if (header().getAttribute("aria-sort") !== "ascending") {
-      await userEvent.click(button);
-    }
-    expect(header().getAttribute("aria-sort")).toBe("ascending");
-    expect(within(bodyRows()[0]).getByText("Easy")).toBeDefined();
-    expect(within(bodyRows()[9]).getByText("Hard")).toBeDefined();
-  });
-
-  it("returns to the first page when a search narrows the list", async () => {
-    render(<ProblemTracker problems={problems} />);
-    await userEvent.click(screen.getByRole("button", { name: "Next page" }));
-    await userEvent.type(
-      screen.getByLabelText("Search problems"),
-      "problem 03",
+    expect(router.replace).toHaveBeenCalledWith(
+      "/problems?status=solved&page=2",
+      { scroll: false },
     );
-    expect(bodyRows()).toHaveLength(1);
   });
 
-  it("filters, then clears from the no-match state", async () => {
-    render(<ProblemTracker problems={problems} />);
-    await userEvent.click(screen.getByRole("button", { name: "Filters" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: "Solved" }));
-    await userEvent.click(screen.getByRole("button", { name: "Show results" }));
+  it("searches once typing pauses, from the first page", async () => {
+    renderTracker("?page=2");
+    await userEvent.type(screen.getByLabelText("Search problems"), "sum ");
+    await waitFor(() => expect(router.replace).toHaveBeenCalledOnce());
+    expect(router.replace.mock.calls[0][0]).toBe("/problems?q=sum");
+  });
 
-    expect(await screen.findByText("No matching problems")).toBeDefined();
+  it("asks the server to sort", async () => {
+    renderTracker("?sort=title");
+    const header = screen.getByRole("columnheader", { name: "Problem" });
+    expect(header.getAttribute("aria-sort")).toBe("ascending");
+    await userEvent.click(within(header).getByRole("button"));
+    expect(router.replace.mock.calls[0][0]).toBe("/problems?sort=-title");
+  });
+
+  it("combines filters in the address", async () => {
+    renderTracker("?difficulty=easy");
+    await userEvent.click(screen.getByRole("button", { name: /^Filters/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Hard" }));
+    const [address] = router.replace.mock.calls[0];
+    expect(new URLSearchParams(address.split("?")[1]).get("difficulty")).toBe(
+      "easy,hard",
+    );
+  });
+
+  it("clears everything when nothing matches", async () => {
+    renderTracker("?q=zzz&topic=arrays", { problems: [], total: 0 });
     await userEvent.click(
       screen.getByRole("button", { name: "Clear search and filters" }),
     );
-    expect(bodyRows()).toHaveLength(10);
+    expect(router.replace.mock.lastCall?.[0]).toBe("/problems");
+  });
+
+  it("saves a status as soon as it is chosen", async () => {
+    setStatus.mockResolvedValue({ ok: true });
+    renderTracker();
+    await userEvent.selectOptions(
+      screen.getAllByLabelText("Status of Two Sum")[0],
+      "solved",
+    );
+    expect(setStatus).toHaveBeenCalledWith({
+      problemId: "one",
+      status: "solved",
+    });
   });
 });

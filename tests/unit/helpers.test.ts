@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import { getMonthWeeks, shiftMonth } from "@/features/calendar/month";
-import { filterProblems } from "@/features/problems/filter-problems";
-import type { ProblemListItem } from "@/features/problems/types";
+import { toExcerpt } from "@/features/notes/excerpt";
+import { applyFormat } from "@/features/notes/markdown-format";
+import { parseTags } from "@/features/notes/schema";
+import {
+  addDays,
+  formatWeekday,
+  getDayInTimeZone,
+  isDay,
+  isTimeZone,
+} from "@/lib/utils/dates";
 import { getPageItems } from "@/lib/utils/pagination";
 
 describe("getPageItems", () => {
@@ -47,34 +55,66 @@ describe("month calendar", () => {
   });
 });
 
-describe("filterProblems", () => {
-  const problems: ProblemListItem[] = [
-    { id: "1", title: "First", topic: "A", difficulty: "easy", status: "todo" },
-    {
-      id: "2",
-      title: "Second",
-      topic: "B",
-      difficulty: "hard",
-      status: "todo",
-    },
-    {
-      id: "3",
-      title: "Third",
-      topic: "B",
-      difficulty: "easy",
-      status: "solved",
-    },
-  ];
-  const ids = (search: string, filters = {}) =>
-    filterProblems(problems, search, filters).map(({ id }) => id);
-
-  it("ignores case and surrounding spaces in the search", () => {
-    expect(ids("  sEc ")).toEqual(["2"]);
+describe("days", () => {
+  it("follows the time zone, not the server", () => {
+    const moment = new Date("2026-12-23T19:00:00Z");
+    expect(getDayInTimeZone("Asia/Kolkata", moment)).toBe("2026-12-24");
+    expect(getDayInTimeZone("UTC", moment)).toBe("2026-12-23");
+    expect(getDayInTimeZone("America/Los_Angeles", moment)).toBe("2026-12-23");
   });
 
-  it("treats options as alternatives and groups as combined", () => {
-    expect(ids("", { difficulty: ["easy", "hard"] })).toEqual(["1", "2", "3"]);
-    expect(ids("", { difficulty: ["easy"], topic: ["B"] })).toEqual(["3"]);
-    expect(ids("", { difficulty: [] })).toEqual(["1", "2", "3"]);
+  it("adds days across months and leap years", () => {
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addDays("2028-03-01", -1)).toBe("2028-02-29");
+    expect(formatWeekday("2026-12-23")).toBe("Wed 23");
+  });
+
+  it("rejects days and zones that do not exist", () => {
+    expect(isDay("2026-02-30")).toBe(false);
+    expect(isDay("23-12-2026")).toBe(false);
+    expect(isDay("2028-02-29")).toBe(true);
+    expect(isTimeZone("Asia/Kolkata")).toBe(true);
+    expect(isTimeZone("Mars/Base")).toBe(false);
+  });
+});
+
+describe("note helpers", () => {
+  it("cleans up tags", () => {
+    expect(parseTags("Two  Pointers, #edge cases,, two pointers")).toEqual([
+      "two pointers",
+      "edge cases",
+    ]);
+  });
+
+  it("makes a plain excerpt from Markdown", () => {
+    expect(
+      toExcerpt(
+        "## Idea\n\n- use a **map**\n\n```py\nx = 1\n```\n[a](https://a.test)",
+      ),
+    ).toBe("Idea use a map x = 1 a");
+  });
+
+  it("leaves table lines out of an excerpt", () => {
+    expect(toExcerpt("| Case | Cost |\n| --- | :-: |\n| Best | O(1) |")).toBe(
+      "Case Cost Best O(1)",
+    );
+  });
+
+  it("wraps the selection and keeps it selected", () => {
+    const edit = applyFormat({ text: "use a map", start: 6, end: 9 }, "bold");
+    expect(edit.text).toBe("use a **map**");
+    expect(edit.text.slice(edit.start, edit.end)).toBe("map");
+  });
+
+  it("puts code blocks on their own lines", () => {
+    expect(
+      applyFormat({ text: "a b c", start: 2, end: 3 }, "codeBlock").text,
+    ).toBe("a \n```\nb\n```\n c");
+  });
+
+  it("turns every selected line into a list item", () => {
+    expect(
+      applyFormat({ text: "x\none\ntwo", start: 3, end: 8 }, "list").text,
+    ).toBe("x\n- one\n- two");
   });
 });

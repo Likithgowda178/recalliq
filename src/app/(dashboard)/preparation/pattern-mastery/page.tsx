@@ -5,10 +5,13 @@ import { ButtonLink } from "@/components/shared/button-link";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Card } from "@/components/ui/card";
+import { requireUser } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Pattern Mastery" };
 
-export default function PatternMasteryPage() {
+export default async function PatternMasteryPage() {
+  await requireUser();
+
   return (
     <>
       <PageHeader
@@ -20,8 +23,8 @@ export default function PatternMasteryPage() {
           size="page"
           headingLevel={2}
           icon={Shapes}
-          title="No patterns to show"
-          description="Your strongest and weakest patterns will be listed here once you have solved problems that use them."
+          title="Not available yet"
+          description="Your strongest and weakest patterns will be listed here. Setting the primary pattern of the problems you solve prepares for it."
           action={
             <ButtonLink href="/problems" variant="outline" size="lg">
               Go to problems

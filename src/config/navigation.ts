@@ -94,12 +94,23 @@ const allItems = [
   settingsItem,
 ];
 
-/** Returns the navigation items from the top level down to `pathname`. */
-export function getNavigationTrail(pathname: string): NavItem[] {
+type Crumb = Pick<NavItem, "title" | "href">;
+
+/** Returns the steps from the top-level section down to `pathname`. */
+export function getNavigationTrail(pathname: string): Crumb[] {
   for (const item of allItems) {
     if (item.href === pathname) return [item];
     const child = item.children?.find(({ href }) => href === pathname);
     if (child) return [item, child];
   }
-  return [];
+
+  // Pages for one record, such as /notes/new and /notes/<id>/edit.
+  const [section, record, action] = pathname.split("/").slice(1);
+  const parent = allItems.find(({ href }) => href === `/${section}`);
+  if (!parent || !record) return [];
+  if (record === "new") return [parent, { title: "New", href: pathname }];
+  const details = { title: "Details", href: `${parent.href}/${record}` };
+  return action === "edit"
+    ? [parent, details, { title: "Edit", href: pathname }]
+    : [parent, details];
 }

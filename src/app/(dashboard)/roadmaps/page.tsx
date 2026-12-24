@@ -1,55 +1,82 @@
 import type { Metadata } from "next";
-import { Map } from "lucide-react";
+import { Map, Plus, SearchX } from "lucide-react";
 
+import { ButtonLink } from "@/components/shared/button-link";
 import { EmptyState } from "@/components/shared/empty-state";
-import { GuideLayout } from "@/components/shared/guide-layout";
 import { PageHeader } from "@/components/shared/page-header";
-import { SectionCard } from "@/components/shared/section-card";
-import { StepsList } from "@/components/shared/steps-list";
 import { Card } from "@/components/ui/card";
+import { firstParam } from "@/features/problems/list-params";
+import { RoadmapCard } from "@/features/roadmaps/components/roadmap-card";
+import { RoadmapFilters } from "@/features/roadmaps/components/roadmap-filters";
+import { listRoadmaps } from "@/features/roadmaps/service";
+import { roadmapCategories } from "@/features/roadmaps/types";
+import { requireUserContext } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Roadmaps" };
 
-const steps = [
-  {
-    title: "Pick a roadmap",
-    description:
-      "Each one orders DSA topics so that later ones build on earlier ones.",
-  },
-  {
-    title: "Work through its topics",
-    description: "Every topic lists the problems worth solving for it.",
-  },
-  {
-    title: "See what is left",
-    description: "Progress updates as you mark problems solved.",
-  },
-];
+export default async function RoadmapsPage({
+  searchParams,
+}: PageProps<"/roadmaps">) {
+  const { db, user } = await requireUserContext();
+  const params = await searchParams;
+  const search = firstParam(params.q).slice(0, 200);
+  const category = roadmapCategories.find(
+    (value) => value === firstParam(params.category),
+  );
+  const roadmaps = await listRoadmaps(db, user.id, { search, category });
 
-export default function RoadmapsPage() {
   return (
     <>
       <PageHeader
         title="Roadmaps"
-        description="Learn DSA topics in an order that makes sense."
-      />
-      <GuideLayout
-        guide={
-          <SectionCard title="How roadmaps work">
-            <StepsList steps={steps} />
-          </SectionCard>
+        description="Learn DSA topics in an order that makes sense. A problem you solve counts in every roadmap that includes it."
+        actions={
+          <ButtonLink href="/roadmaps/new" size="lg">
+            <Plus aria-hidden="true" />
+            New roadmap
+          </ButtonLink>
         }
-      >
+      />
+      <RoadmapFilters search={search} category={category ?? ""} />
+      {roadmaps.length ? (
+        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {roadmaps.map((roadmap) => (
+            <li key={roadmap.id} className="min-w-0">
+              <RoadmapCard roadmap={roadmap} />
+            </li>
+          ))}
+        </ul>
+      ) : (
         <Card>
-          <EmptyState
-            size="page"
-            headingLevel={2}
-            icon={Map}
-            title="No roadmaps yet"
-            description="Roadmaps are still being prepared. They will be listed here when they are ready."
-          />
+          {category === "custom" && !search ? (
+            <EmptyState
+              size="page"
+              headingLevel={2}
+              icon={Map}
+              title="No roadmaps of your own"
+              description="Put together your own topics and problems, in your own order."
+              action={
+                <ButtonLink href="/roadmaps/new" size="lg">
+                  New roadmap
+                </ButtonLink>
+              }
+            />
+          ) : (
+            <EmptyState
+              size="page"
+              headingLevel={2}
+              icon={SearchX}
+              title="No matching roadmaps"
+              description="Try a different search or category."
+              action={
+                <ButtonLink href="/roadmaps" variant="outline" size="lg">
+                  Show all roadmaps
+                </ButtonLink>
+              }
+            />
+          )}
         </Card>
-      </GuideLayout>
+      )}
     </>
   );
 }

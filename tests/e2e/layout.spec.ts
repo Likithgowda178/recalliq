@@ -1,10 +1,22 @@
+import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
+import {
+  expect,
+  RECORDS_FILE,
+  register,
+  STATE_FILE,
+  test,
+  type Records,
+  text,
+} from "./helpers";
+
+test.use({ storageState: STATE_FILE });
+
+const publicRoutes = ["/", "/login", "/register"];
 const routes = [
-  "/",
-  "/login",
-  "/register",
+  ...publicRoutes,
   "/dashboard",
   "/roadmaps",
   "/problems",
@@ -19,7 +31,23 @@ const routes = [
   "/calendar",
   "/ai-studio",
   "/settings",
+  "/problems/new",
+  "/problems?q=nothing-has-this-title",
+  "/notes/new",
+  "/roadmaps/new",
+  // Replaced by the records that setup.ts made.
+  "[problem]",
+  "[problem]/edit",
+  "[note]",
+  "[note]/edit",
+  "[roadmap]",
 ];
+
+const toPath = (route: string) =>
+  route.replace(/^\[(\w+)\]/, (_, name: keyof Records) => {
+    const records = JSON.parse(readFileSync(RECORDS_FILE, "utf8")) as Records;
+    return records[name];
+  });
 
 const sidebar = (page: Page) => page.locator('[data-slot="sidebar-container"]');
 const toggle = (page: Page) =>
@@ -29,7 +57,9 @@ for (const route of routes) {
   for (const colorScheme of ["light", "dark"] as const) {
     test(`${route} fits the screen and is accessible in ${colorScheme}`, async ({
       page,
+      context,
     }) => {
+      if (publicRoutes.includes(route)) await context.clearCookies();
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
       page.on("console", (message) => {
@@ -37,7 +67,7 @@ for (const route of routes) {
       });
 
       await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
-      const response = await page.goto(route);
+      const response = await page.goto(toPath(route));
       expect(response?.status()).toBe(200);
       await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
       await expect(page.locator("html")).toHaveClass(
@@ -99,20 +129,19 @@ test("breadcrumbs lead back to the parent page", async ({ page }, {
   await expect(page).toHaveURL("/preparation");
 });
 
-test("account menu links to login", async ({ page }) => {
-  await page.goto("/dashboard");
-  await page.getByRole("button", { name: "Account menu" }).click();
-  await page.getByRole("menuitem", { name: "Log in" }).click();
-  await expect(page).toHaveURL("/login");
-});
-
-test("theme choice persists and can be reset", async ({ page }) => {
+test("theme choice persists and can be reset", async ({ page, context }) => {
+  // The theme belongs to the account, so the shared one stays untouched.
+  await context.clearCookies();
   await page.emulateMedia({ colorScheme: "light" });
+  await register(page);
   await page.goto("/settings");
   await page.getByRole("button", { name: "Choose theme" }).click();
   await page.getByRole("menuitemradio", { name: "Dark" }).click();
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  await page.waitForLoadState("networkidle");
   await page.reload();
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  await page.getByRole("tab", { name: "Appearance" }).click();
   await expect(page.getByRole("radio", { name: /^Dark/ })).toBeChecked();
 
   await page.getByRole("button", { name: "Reset appearance" }).click();
@@ -120,7 +149,7 @@ test("theme choice persists and can be reset", async ({ page }) => {
     .getByRole("alertdialog")
     .getByRole("button", { name: "Reset appearance" })
     .click();
-  await expect(page.getByText("Appearance reset")).toBeVisible();
+  await expect(text(page, "Appearance reset")).toBeVisible();
   await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
 });
 

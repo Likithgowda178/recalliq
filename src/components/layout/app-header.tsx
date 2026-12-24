@@ -1,12 +1,16 @@
 "use client";
 
+import { Suspense, type ReactNode } from "react";
+
 import { AppBreadcrumbs } from "@/components/layout/app-breadcrumbs";
-import { UserMenu } from "@/components/layout/user-menu";
 import { ThemeSelector } from "@/components/shared/theme-selector";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { useAccountTheme } from "@/features/settings/use-account-theme";
 
-export function AppHeader() {
+export function AppHeader({ account }: { account: ReactNode }) {
+  const { setTheme } = useAccountTheme();
+
   return (
     <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-page">
       <SidebarTrigger
@@ -15,10 +19,12 @@ export function AppHeader() {
         title="Toggle navigation (Ctrl+B)"
       />
       <Separator orientation="vertical" className="my-auto h-4!" />
-      <AppBreadcrumbs />
+      <Suspense>
+        <AppBreadcrumbs />
+      </Suspense>
       <div className="ml-auto flex shrink-0 items-center gap-1">
-        <ThemeSelector />
-        <UserMenu />
+        <ThemeSelector onThemeChange={setTheme} />
+        {account}
       </div>
     </header>
   );

@@ -14,6 +14,8 @@ import {
   useTable,
   type ColumnDef,
   type RowData,
+  type SortingState,
+  type Updater,
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 
@@ -69,6 +71,20 @@ type DataTableProps<TData extends RowData> = {
   renderListItem?: (row: TData) => ReactNode;
   isLoading?: boolean;
   pageSize?: number;
+  /**
+   * Set this when `data` is one page that the server has already sorted.
+   * Without it, the table sorts and pages through `data` in the browser.
+   */
+  server?: ServerTableState;
+};
+
+export type ServerTableState = {
+  /** 1-based. */
+  page: number;
+  totalItems: number;
+  sort: { id: string; desc: boolean };
+  onPageChange: (page: number) => void;
+  onSortChange: (sort: { id: string; desc: boolean }) => void;
 };
 
 export function DataTable<TData extends RowData>({
@@ -80,13 +96,30 @@ export function DataTable<TData extends RowData>({
   renderListItem,
   isLoading = false,
   pageSize = 10,
+  server,
 }: DataTableProps<TData>) {
   const table = useTable({
     features,
     columns,
     data,
     getRowId,
-    initialState: { pagination: { pageIndex: 0, pageSize } },
+    ...(server
+      ? {
+          manualSorting: true,
+          manualPagination: true,
+          enableSortingRemoval: false,
+          rowCount: server.totalItems,
+          state: {
+            sorting: [server.sort],
+            pagination: { pageIndex: server.page - 1, pageSize },
+          },
+          onSortingChange: (updater: Updater<SortingState>) => {
+            const next =
+              typeof updater === "function" ? updater([server.sort]) : updater;
+            if (next[0]) server.onSortChange(next[0]);
+          },
+        }
+      : { initialState: { pagination: { pageIndex: 0, pageSize } } }),
   });
 
   if (isLoading) return <DataTableSkeleton rows={Math.min(pageSize, 5)} />;
@@ -168,8 +201,10 @@ export function DataTable<TData extends RowData>({
       <PaginationBar
         page={pagination.pageIndex + 1}
         pageSize={pagination.pageSize}
-        totalItems={data.length}
-        onPageChange={(page) => table.setPageIndex(page - 1)}
+        totalItems={server?.totalItems ?? data.length}
+        onPageChange={
+          server?.onPageChange ?? ((page) => table.setPageIndex(page - 1))
+        }
       />
     </div>
   );

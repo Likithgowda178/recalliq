@@ -13,7 +13,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-export function ThemeSelector() {
+type ThemeSelectorProps = {
+  /** Replaces the default, which remembers the choice in this browser only. */
+  onThemeChange?: (theme: string) => void;
+};
+
+export function ThemeSelector({ onThemeChange }: ThemeSelectorProps) {
   const { theme, setTheme } = useTheme();
 
   // The icon is chosen with CSS because the theme is unknown on the server.
@@ -30,7 +35,7 @@ export function ThemeSelector() {
       <DropdownMenuContent align="end" className="w-36">
         <DropdownMenuRadioGroup
           value={theme}
-          onValueChange={(value: string) => setTheme(value)}
+          onValueChange={(value: string) => (onThemeChange ?? setTheme)(value)}
         >
           {themeOptions.map(({ value, label, icon: Icon }) => (
             <DropdownMenuRadioItem key={value} value={value} closeOnClick>

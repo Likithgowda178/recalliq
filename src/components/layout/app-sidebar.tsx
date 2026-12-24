@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown } from "lucide-react";
@@ -47,32 +47,51 @@ export function AppSidebar() {
             </span>
           </Link>
         </SidebarHeader>
-        <SidebarContent>
-          {mainNavigation.map((group) => (
-            <SidebarGroup key={group.label}>
-              <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu className="gap-0.5">
-                  {group.items.map((item) => (
-                    <NavMenuItem key={item.href} item={item} />
-                  ))}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          ))}
-        </SidebarContent>
-        <SidebarFooter className="border-t">
-          <SidebarMenu>
-            <NavMenuItem item={settingsItem} />
-          </SidebarMenu>
-        </SidebarFooter>
+        {/* The address of a single record is not known while prerendering.
+            Until it is, the links are there but none is marked. */}
+        <Suspense fallback={<NavigationLinks pathname="" />}>
+          <CurrentNavigationLinks />
+        </Suspense>
       </nav>
     </Sidebar>
   );
 }
 
-function NavMenuItem({ item }: { item: NavItem }) {
-  const pathname = usePathname();
+function CurrentNavigationLinks() {
+  return <NavigationLinks pathname={usePathname()} />;
+}
+
+function NavigationLinks({ pathname }: { pathname: string }) {
+  return (
+    <>
+      <SidebarContent>
+        {mainNavigation.map((group) => (
+          <SidebarGroup key={group.label}>
+            <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu className="gap-0.5">
+                {group.items.map((item) => (
+                  <NavMenuItem
+                    key={item.href}
+                    item={item}
+                    pathname={pathname}
+                  />
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
+      </SidebarContent>
+      <SidebarFooter className="border-t">
+        <SidebarMenu>
+          <NavMenuItem item={settingsItem} pathname={pathname} />
+        </SidebarMenu>
+      </SidebarFooter>
+    </>
+  );
+}
+
+function NavMenuItem({ item, pathname }: { item: NavItem; pathname: string }) {
   const { setOpenMobile, state, isMobile } = useSidebar();
   const [expanded, setExpanded] = useState(true);
 
@@ -80,6 +99,8 @@ function NavMenuItem({ item }: { item: NavItem }) {
   const isCurrent = pathname === item.href;
   const hasCurrentChild =
     item.children?.some((child) => child.href === pathname) ?? false;
+  // A section without child links also covers the pages of its records.
+  const isInSection = !item.children && pathname.startsWith(`${item.href}/`);
   // Child links are hidden in these states, so the parent marks the section.
   const childrenHidden = !expanded || (state === "collapsed" && !isMobile);
 
@@ -87,7 +108,9 @@ function NavMenuItem({ item }: { item: NavItem }) {
     <SidebarMenuItem>
       <SidebarMenuButton
         tooltip={item.title}
-        isActive={isCurrent || (hasCurrentChild && childrenHidden)}
+        isActive={
+          isCurrent || isInSection || (hasCurrentChild && childrenHidden)
+        }
         className="max-md:h-10"
         render={
           <Link

@@ -1,0 +1,140 @@
+import { sql } from "drizzle-orm";
+import {
+  check,
+  date,
+  index,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+import { user } from "./auth";
+import { difficulty, platform, problemStatus } from "./enums";
+
+/** Reference data, loaded by `npm run db:seed`. */
+export const topics = pgTable("topics", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull().unique(),
+  position: smallint("position").notNull(),
+});
+
+/** Reference data, loaded by `npm run db:seed`. */
+export const patterns = pgTable("patterns", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull().unique(),
+  position: smallint("position").notNull(),
+});
+
+/**
+ * Master problem records. A row without an owner belongs to the shared
+ * catalogue and is read-only in the app. A row with an owner was added by
+ * that user and is visible only to them.
+ */
+export const problems = pgTable(
+  "problems",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ownerId: text("owner_id").references(() => user.id, {
+      onDelete: "cascade",
+    }),
+    title: text("title").notNull(),
+    /** Lower-case letters and digits only, for finding likely duplicates. */
+    titleKey: text("title_key").notNull(),
+    url: text("url"),
+    /** One spelling per page, for exact duplicate detection. */
+    urlKey: text("url_key"),
+    platform: platform("platform").notNull(),
+    difficulty: difficulty("difficulty").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    uniqueIndex("problems_catalogue_url_key")
+      .on(table.urlKey)
+      .where(sql`${table.ownerId} is null`),
+    uniqueIndex("problems_owner_url_key")
+      .on(table.ownerId, table.urlKey)
+      .where(sql`${table.ownerId} is not null`),
+    index("problems_title_key_idx").on(table.titleKey, table.platform),
+  ],
+);
+
+export const problemTopics = pgTable(
+  "problem_topics",
+  {
+    problemId: uuid("problem_id")
+      .notNull()
+      .references(() => problems.id, { onDelete: "cascade" }),
+    topicId: uuid("topic_id")
+      .notNull()
+      .references(() => topics.id, { onDelete: "restrict" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.problemId, table.topicId] }),
+    index("problem_topics_topic_id_idx").on(table.topicId),
+  ],
+);
+
+/**
+ * One user's progress on one problem. Dates without a time are calendar days
+ * in that user's time zone, and the dashboard derives streaks from them.
+ */
+export const userProblems = pgTable(
+  "user_problems",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    problemId: uuid("problem_id")
+      .notNull()
+      .references(() => problems.id, { onDelete: "cascade" }),
+    status: problemStatus("status").notNull().default("not_started"),
+    statusChangedAt: timestamp("status_changed_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    attemptedOn: date("attempted_on", { mode: "string" }),
+    solvedOn: date("solved_on", { mode: "string" }),
+    /** The day the user wants to revisit the problem. */
+    reviseOn: date("revise_on", { mode: "string" }),
+    patternId: uuid("pattern_id").references(() => patterns.id, {
+      onDelete: "set null",
+    }),
+    timeComplexity: text("time_complexity"),
+    spaceComplexity: text("space_complexity"),
+    remarks: text("remarks"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    uniqueIndex("user_problems_user_problem_key").on(
+      table.userId,
+      table.problemId,
+    ),
+    index("user_problems_problem_id_idx").on(table.problemId),
+    index("user_problems_user_status_idx").on(table.userId, table.status),
+    index("user_problems_user_created_idx").on(table.userId, table.createdAt),
+    index("user_problems_user_solved_idx").on(table.userId, table.solvedOn),
+    index("user_problems_user_revise_idx").on(table.userId, table.reviseOn),
+    check(
+      "user_problems_solved_on_check",
+      sql`(${table.status} = 'solved') = (${table.solvedOn} is not null)`,
+    ),
+  ],
+);

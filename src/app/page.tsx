@@ -76,16 +76,16 @@ export default function HomePage() {
               {siteConfig.description}
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <ButtonLink href="/dashboard" size="lg" className="h-11 px-5">
-                Explore the app
+              <ButtonLink href="/register" size="lg" className="h-11 px-5">
+                Create account
               </ButtonLink>
               <ButtonLink
-                href="/register"
+                href="/login"
                 variant="outline"
                 size="lg"
                 className="h-11 px-5"
               >
-                Create account
+                Log in
               </ButtonLink>
             </div>
           </div>
@@ -100,10 +100,12 @@ export default function HomePage() {
             id="features-heading"
             className="text-2xl font-semibold tracking-tight"
           >
-            What RecallIQ is being built to do
+            What RecallIQ helps you do
           </h2>
           <p className="mt-2 max-w-reading text-muted-foreground">
-            The screens are ready to look at. Saving your own work comes next.
+            Tracking, roadmaps and notes work today. Automatic revision
+            schedules, analytics and interview preparation are still being
+            built.
           </p>
           <ul className="mt-8 grid gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
             {features.map(({ title, description, icon: Icon, href }) => (

@@ -19,29 +19,29 @@ All tokens are CSS variables in `src/app/globals.css`. Light values are in `:roo
 
 Status colours always come with a word or an icon, so meaning never depends on colour alone.
 
-The `chart-*` tokens are still the shadcn/ui greys. Choose real chart colours when the analytics stage adds charts.
+`chart-1`, `chart-2` and `chart-3` mean solved, attempted and not started in every chart. The first two were checked for colour blindness and contrast in both themes. `chart-4` and `chart-5` are still unused greys. A chart needs a legend for two or more series, and a table for screen readers. `StatusBarChart` has both.
 
 ## Components
 
 `src/components/ui` holds shadcn/ui primitives: button, input, select, dialog, dropdown menu, tabs, card, badge, skeleton, table and others. `src/components/shared` builds on them:
 
-| Component                      | Use it for                                              |
-| ------------------------------ | ------------------------------------------------------- |
-| `PageHeader`                   | The title of every app page                             |
-| `SectionCard`                  | A titled block of content                               |
-| `GuideLayout`, `StepsList`     | Main content with a short explanation beside it         |
-| `ButtonLink`                   | A link that looks like a button                         |
-| `EmptyState`                   | No records yet, or no search results                    |
-| `LoadingState`, `PageSkeleton` | Waiting for a section, or for a page                    |
-| `ErrorState`                   | A failed load, with an optional retry                   |
-| `ConfirmDialog`                | Confirming an action that is hard to undo               |
-| `DataTable`                    | Sortable, paginated rows, with a list layout for phones |
-| `PaginationBar`                | Page controls outside `DataTable`                       |
-| `SearchBar`, `FilterPanel`     | Narrowing a list                                        |
-| `ProgressMeter`                | Completed work out of a total                           |
-| `OptionCards`                  | One choice from a few, with descriptions                |
-| `Notice`                       | Neutral information next to the content it applies to   |
-| `ThemeSelector`                | Light, dark or system theme                             |
+| Component                      | Use it for                                                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `PageHeader`                   | The title of every app page                                                                            |
+| `SectionCard`                  | A titled block of content                                                                              |
+| `GuideLayout`, `StepsList`     | Main content with a short explanation beside it                                                        |
+| `ButtonLink`                   | A link that looks like a button                                                                        |
+| `EmptyState`                   | No records yet, or no search results                                                                   |
+| `LoadingState`, `PageSkeleton` | Waiting for a section, or for a page                                                                   |
+| `ErrorState`                   | A failed load, with an optional retry                                                                  |
+| `ConfirmDialog`                | Confirming an action that is hard to undo                                                              |
+| `DataTable`                    | Sortable, paginated rows, with a list layout for phones. Pass `server` when the server sorts and pages |
+| `PaginationBar`                | Page controls outside `DataTable`                                                                      |
+| `SearchBar`, `FilterPanel`     | Narrowing a list                                                                                       |
+| `ProgressMeter`                | Completed work out of a total                                                                          |
+| `OptionCards`                  | One choice from a few, with descriptions                                                               |
+| `Notice`                       | Neutral information next to the content it applies to                                                  |
+| `ThemeSelector`                | Light, dark or system theme                                                                            |
 
 For toasts, call `toast.success()` or `toast.error()` from `sonner`. The app layout already renders the toaster.
 

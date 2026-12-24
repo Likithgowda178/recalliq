@@ -8,3 +8,6 @@ next-env.d.ts
 AGENTS.md
 test-results
 playwright-report
+.local-db
+drizzle/meta
+scripts/seed/leetcode-lists.json

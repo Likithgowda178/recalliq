@@ -1,66 +1,51 @@
 import type { Metadata } from "next";
-import { NotebookPen } from "lucide-react";
+import { Plus } from "lucide-react";
 
-import { EmptyState } from "@/components/shared/empty-state";
-import { GuideLayout } from "@/components/shared/guide-layout";
+import { ButtonLink } from "@/components/shared/button-link";
 import { PageHeader } from "@/components/shared/page-header";
-import { SectionCard } from "@/components/shared/section-card";
-import { Card } from "@/components/ui/card";
+import { NoteList } from "@/features/notes/components/note-list";
+import { toExcerpt } from "@/features/notes/excerpt";
+import { parseNoteListParams } from "@/features/notes/list-params";
+import { listNotes, listTags, NOTES_PAGE_SIZE } from "@/features/notes/service";
+import { listTopics } from "@/features/problems/service";
+import { requireUserContext } from "@/lib/auth/session";
+import { formatMoment } from "@/lib/utils/dates";
 
 export const metadata: Metadata = { title: "My Notes" };
 
-const prompts = [
-  {
-    title: "The clue",
-    description: "What in the question pointed to this approach?",
-  },
-  {
-    title: "The key idea",
-    description: "The one step you would need to rebuild the solution.",
-  },
-  {
-    title: "The trap",
-    description: "The edge case or mistake that cost you time.",
-  },
-  {
-    title: "The cost",
-    description: "Time and space complexity, and why.",
-  },
-];
+export default async function NotesPage({ searchParams }: PageProps<"/notes">) {
+  const { db, user, profile } = await requireUserContext();
+  const params = parseNoteListParams(await searchParams);
+  const [{ items, total, page }, tags, topics] = await Promise.all([
+    listNotes(db, user.id, params),
+    listTags(db, user.id),
+    listTopics(db),
+  ]);
 
-export default function NotesPage() {
   return (
     <>
       <PageHeader
         title="My Notes"
-        description="Your own words about the problems you solve."
-      />
-      <GuideLayout
-        guide={
-          <SectionCard title="What to write down">
-            <dl className="space-y-4">
-              {prompts.map(({ title, description }) => (
-                <div key={title}>
-                  <dt className="font-medium">{title}</dt>
-                  <dd className="mt-0.5 text-pretty text-muted-foreground">
-                    {description}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </SectionCard>
+        description="Your own words about the problems you solve. AI never changes them."
+        actions={
+          <ButtonLink href="/notes/new" size="lg">
+            <Plus aria-hidden="true" />
+            New note
+          </ButtonLink>
         }
-      >
-        <Card>
-          <EmptyState
-            size="page"
-            headingLevel={2}
-            icon={NotebookPen}
-            title="No notes yet"
-            description="Notes you write for a problem will be collected here. Writing notes is not available yet."
-          />
-        </Card>
-      </GuideLayout>
+      />
+      <NoteList
+        notes={items.map(({ updatedAt, excerpt, ...note }) => ({
+          ...note,
+          excerpt: toExcerpt(excerpt),
+          updated: formatMoment(updatedAt, profile.timeZone),
+        }))}
+        total={total}
+        pageSize={NOTES_PAGE_SIZE}
+        params={{ ...params, page }}
+        topics={topics}
+        tags={tags.map(({ tag }) => tag)}
+      />
     </>
   );
 }

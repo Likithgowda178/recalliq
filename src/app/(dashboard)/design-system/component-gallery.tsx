@@ -5,6 +5,10 @@ import { Inbox } from "lucide-react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import {
+  DataTable,
+  dataTableColumnHelper,
+} from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { LoadingState } from "@/components/shared/loading-state";
@@ -31,12 +35,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ProblemTracker } from "@/features/problems/components/problem-tracker";
+import { DifficultyBadge } from "@/features/problems/components/problem-badges";
 import {
   difficulties,
   difficultyLabels,
-  problemStatuses,
-  type ProblemListItem,
+  type Difficulty,
 } from "@/features/problems/types";
 
 const colours = [
@@ -50,17 +53,23 @@ const colours = [
   { name: "Destructive", className: "bg-destructive" },
 ];
 
+type SampleRow = { id: string; name: string; difficulty: Difficulty };
+
 // Sample rows for this page only. The product never shows them.
-const sampleProblems: ProblemListItem[] = Array.from(
-  { length: 24 },
-  (_, index) => ({
-    id: `sample-${index + 1}`,
-    title: `Sample problem ${index + 1}`,
-    topic: ["Arrays", "Graphs", "Trees"][index % 3],
-    difficulty: difficulties[index % difficulties.length],
-    status: problemStatuses[Math.floor(index / 2) % problemStatuses.length],
+const sampleRows: SampleRow[] = Array.from({ length: 24 }, (_, index) => ({
+  id: `sample-${index + 1}`,
+  name: `Sample row ${index + 1}`,
+  difficulty: difficulties[index % difficulties.length],
+}));
+
+const column = dataTableColumnHelper<SampleRow>();
+const sampleColumns = column.columns([
+  column.accessor("name", { header: "Name" }),
+  column.accessor("difficulty", {
+    header: "Difficulty",
+    cell: ({ row }) => <DifficultyBadge difficulty={row.original.difficulty} />,
   }),
-);
+]);
 
 const difficultyItems = difficulties.map((value) => ({
   value,
@@ -206,8 +215,20 @@ export function ComponentGallery() {
 
       <Notice>A notice gives neutral information about nearby content.</Notice>
 
-      <SectionCard title="Search, filters, table and pagination">
-        <ProblemTracker problems={sampleProblems} />
+      <SectionCard title="Table and pagination">
+        <DataTable
+          caption="Sample rows"
+          columns={sampleColumns}
+          data={sampleRows}
+          getRowId={(row) => row.id}
+          renderListItem={(row) => (
+            <div className="flex justify-between gap-3">
+              {row.name}
+              <DifficultyBadge difficulty={row.difficulty} />
+            </div>
+          )}
+          emptyState={<EmptyState icon={Inbox} title="Nothing here" />}
+        />
       </SectionCard>
     </div>
   );

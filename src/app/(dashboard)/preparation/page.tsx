@@ -4,10 +4,13 @@ import { ChevronRight } from "lucide-react";
 
 import { PageHeader } from "@/components/shared/page-header";
 import { preparationItems } from "@/config/navigation";
+import { requireUser } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Intelligent Preparation" };
 
-export default function PreparationPage() {
+export default async function PreparationPage() {
+  await requireUser();
+
   return (
     <>
       <PageHeader

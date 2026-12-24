@@ -6,7 +6,6 @@ import {
   PanelLeftDashed,
   type LucideIcon,
 } from "lucide-react";
-import { useTheme } from "next-themes";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
@@ -14,6 +13,7 @@ import { OptionCards } from "@/components/shared/option-cards";
 import { SectionCard } from "@/components/shared/section-card";
 import { themeOptions } from "@/components/shared/theme-options";
 import { Button } from "@/components/ui/button";
+import { useAccountTheme } from "@/features/settings/use-account-theme";
 import { useHydrated } from "@/hooks/use-hydrated";
 import {
   useSidebarPreference,
@@ -48,7 +48,7 @@ const sidebarOptions: {
 
 export function AppearanceSettings() {
   const hydrated = useHydrated();
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme } = useAccountTheme();
   const [sidebar, setSidebar] = useSidebarPreference();
 
   function resetPreferences() {
@@ -82,7 +82,8 @@ export function AppearanceSettings() {
       </SectionCard>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-muted-foreground">
-          These choices are saved in this browser only.
+          The theme is saved to your account. The sidebar choice stays in this
+          browser.
         </p>
         <ConfirmDialog
           trigger={

@@ -9,7 +9,13 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useSidebarPreference } from "@/hooks/use-sidebar-preference";
 
-export function AppShell({ children }: { children: ReactNode }) {
+type AppShellProps = {
+  /** The account menu. It is a slot because it loads the signed-in user. */
+  account: ReactNode;
+  children: ReactNode;
+};
+
+export function AppShell({ account, children }: AppShellProps) {
   const isDesktop = useMediaQuery("(min-width: 1024px)", true);
   const [preference, setPreference] = useSidebarPreference();
   const open = preference === "auto" ? isDesktop : preference === "expanded";
@@ -31,7 +37,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <SidebarProvider open={open} onOpenChange={handleOpenChange}>
         <AppSidebar />
         <div className="flex min-w-0 flex-1 flex-col">
-          <AppHeader />
+          <AppHeader account={account} />
           <main
             id="main-content"
             tabIndex={-1}

@@ -23,7 +23,7 @@ export function DifficultyBadge({ difficulty }: { difficulty: Difficulty }) {
 }
 
 const statusIcons = {
-  todo: Circle,
+  not_started: Circle,
   attempted: CircleDashed,
   solved: CircleCheck,
 };

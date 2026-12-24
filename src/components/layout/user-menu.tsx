@@ -1,9 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { LogIn, Settings, UserPlus, UserRound } from "lucide-react";
+import { LogOut, Settings } from "lucide-react";
+import { toast } from "sonner";
 
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { getInitials, UserAvatar } from "@/components/shared/user-avatar";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -14,9 +16,25 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { authClient } from "@/lib/auth/client";
+import { loadPage } from "@/lib/utils/leave-page";
 
-/** Shows the signed-out menu. The authentication stage adds the user. */
-export function UserMenu() {
+type UserMenuProps = { name: string; email: string; image: string | null };
+
+export function UserMenu({ name, email, image }: UserMenuProps) {
+  const [leaving, setLeaving] = useState(false);
+
+  async function logOut() {
+    setLeaving(true);
+    const { error } = await authClient.signOut().catch(() => ({ error: {} }));
+    if (error) {
+      setLeaving(false);
+      toast.error("You could not be logged out. Try again.");
+      return;
+    }
+    loadPage("/login");
+  }
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -25,32 +43,30 @@ export function UserMenu() {
             variant="ghost"
             size="icon-lg"
             className="rounded-full"
-            aria-label="Account menu"
+            // Starts with the visible initials, so voice control finds it.
+            aria-label={`${getInitials(name)}: Account menu`}
           />
         }
       >
-        <Avatar>
-          <AvatarFallback>
-            <UserRound className="size-4" aria-hidden="true" />
-          </AvatarFallback>
-        </Avatar>
+        <UserAvatar name={name} image={image} />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-48">
+      <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuGroup>
-          <DropdownMenuLabel>Not logged in</DropdownMenuLabel>
-          <DropdownMenuItem render={<Link href="/login" />}>
-            <LogIn aria-hidden="true" />
-            Log in
-          </DropdownMenuItem>
-          <DropdownMenuItem render={<Link href="/register" />}>
-            <UserPlus aria-hidden="true" />
-            Create account
-          </DropdownMenuItem>
+          <DropdownMenuLabel>
+            <span className="block truncate text-sm text-foreground">
+              {name}
+            </span>
+            <span className="block truncate font-normal">{email}</span>
+          </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem render={<Link href="/settings" />}>
           <Settings aria-hidden="true" />
           Settings
+        </DropdownMenuItem>
+        <DropdownMenuItem disabled={leaving} onClick={logOut}>
+          <LogOut aria-hidden="true" />
+          Log out
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

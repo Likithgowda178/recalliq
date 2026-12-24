@@ -1,76 +1,292 @@
 import type { Metadata } from "next";
-import { CalendarCheck, CalendarDays, ListChecks, Map } from "lucide-react";
+import Link from "next/link";
+import { formatDistance } from "date-fns";
+import { ListChecks, Map, NotebookPen, Plus } from "lucide-react";
 
 import { ButtonLink } from "@/components/shared/button-link";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
+import { ProgressMeter } from "@/components/shared/progress-meter";
 import { SectionCard } from "@/components/shared/section-card";
+import { StatTile } from "@/components/shared/stat-tile";
+import { Card } from "@/components/ui/card";
+import { StatusBarChart } from "@/features/dashboard/components/status-bar-chart";
+import {
+  getDashboard,
+  type Dashboard,
+  type RecentActivity,
+} from "@/features/dashboard/service";
+import { difficultyLabels } from "@/features/problems/types";
+import { requireUserContext } from "@/lib/auth/session";
+import { formatWeekday } from "@/lib/utils/dates";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-const sections = [
-  {
-    title: "Due today",
-    href: "/revision",
-    linkLabel: "Open revision",
-    icon: CalendarCheck,
-    emptyTitle: "Nothing to revise",
-    emptyDescription:
-      "Problems you have solved will come back here when it is time to revisit them.",
-  },
-  {
-    title: "Current roadmap",
-    href: "/roadmaps",
-    linkLabel: "Open roadmaps",
-    icon: Map,
-    emptyTitle: "No roadmap started",
-    emptyDescription:
-      "Your next topic and progress will show here once you follow a roadmap.",
-  },
-  {
-    title: "Recently solved",
-    href: "/problems",
-    linkLabel: "Open problems",
-    icon: ListChecks,
-    emptyTitle: "No solved problems",
-    emptyDescription: "The latest problems you mark as solved will show here.",
-  },
-  {
-    title: "Coming up",
-    href: "/calendar",
-    linkLabel: "Open calendar",
-    icon: CalendarDays,
-    emptyTitle: "Nothing planned",
-    emptyDescription: "Study sessions from your calendar will show here.",
-  },
-];
+const TOPIC_LIMIT = 8;
+const ROADMAP_LIMIT = 3;
 
-export default function DashboardPage() {
+const plural = (count: number, one: string, many = `${one}s`) =>
+  `${count} ${count === 1 ? one : many}`;
+
+export default async function DashboardPage() {
+  const { db, user, profile, today } = await requireUserContext();
+  const dashboard = await getDashboard(db, user.id, today);
+  const { totals, streak, solvedToday } = dashboard;
+
   return (
     <>
       <PageHeader
         title="Dashboard"
         description="What to work on today, and where you left off."
+        actions={
+          <ButtonLink href="/problems/new" size="lg">
+            <Plus aria-hidden="true" />
+            Add problem
+          </ButtonLink>
+        }
       />
-      <div className="grid gap-4 md:grid-cols-2">
-        {sections.map((section) => (
-          <SectionCard
-            key={section.title}
-            title={section.title}
+      {totals.total === 0 ? (
+        <Card className="mb-4">
+          <EmptyState
+            size="page"
+            headingLevel={2}
+            icon={ListChecks}
+            title="Your numbers start with your first problem"
+            description="Follow a roadmap, or add a problem you are working on."
             action={
-              <ButtonLink href={section.href} variant="link" size="sm">
-                {section.linkLabel}
+              <>
+                <ButtonLink href="/roadmaps" size="lg">
+                  Browse roadmaps
+                </ButtonLink>
+                <ButtonLink href="/problems/new" variant="outline" size="lg">
+                  Add problem
+                </ButtonLink>
+              </>
+            }
+          />
+        </Card>
+      ) : (
+        <>
+          <dl className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+            <StatTile
+              label="Solved"
+              value={totals.solved}
+              detail={`of ${plural(totals.total, "problem")}`}
+              href="/problems?status=solved"
+            />
+            <StatTile
+              label="Attempted"
+              value={totals.attempted}
+              detail="not solved yet"
+              href="/problems?status=attempted"
+            />
+            <StatTile
+              label="Unsolved"
+              value={totals.unsolved}
+              detail="attempted included"
+              href="/problems?status=not_started,attempted"
+            />
+            <StatTile
+              label="To revise today"
+              value={totals.dueToday}
+              href="/revision"
+            />
+            <StatTile
+              label="Overdue revisions"
+              value={totals.overdue}
+              href="/revision"
+            />
+            <StatTile
+              label="Current streak"
+              value={plural(streak, "day")}
+              detail={
+                streak > 0 ? "with practice" : "Solve or attempt one to start"
+              }
+            />
+          </dl>
+          <div className="mb-4 grid gap-4 lg:grid-cols-2">
+            <SectionCard
+              title="Last 7 days"
+              description="Problems by the day you first attempted or solved them."
+            >
+              <StatusBarChart
+                caption="Problems attempted and solved in the last 7 days"
+                rowHeader="Day"
+                direction="vertical"
+                statuses={["solved", "attempted"]}
+                rows={dashboard.week.map(({ day, ...counts }) => ({
+                  label: formatWeekday(day),
+                  ...counts,
+                }))}
+              />
+            </SectionCard>
+            <SectionCard
+              title="Difficulty"
+              description="All the problems in your list."
+            >
+              <StatusBarChart
+                caption="Problems by difficulty and status"
+                rowHeader="Difficulty"
+                direction="horizontal"
+                statuses={["solved", "attempted", "notStarted"]}
+                rows={dashboard.byDifficulty.map(
+                  ({ difficulty, ...counts }) => ({
+                    label: difficultyLabels[difficulty],
+                    ...counts,
+                  }),
+                )}
+              />
+            </SectionCard>
+          </div>
+        </>
+      )}
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="grid min-w-0 gap-4">
+          <SectionCard
+            title="Today's target"
+            action={
+              <ButtonLink href="/settings" variant="link" size="sm">
+                Change target
               </ButtonLink>
             }
           >
-            <EmptyState
-              icon={section.icon}
-              title={section.emptyTitle}
-              description={section.emptyDescription}
+            <ProgressMeter
+              label={
+                solvedToday >= profile.dailyTarget
+                  ? "Target reached"
+                  : "Problems solved today"
+              }
+              value={solvedToday}
+              max={profile.dailyTarget}
             />
           </SectionCard>
-        ))}
+          <RoadmapsCard roadmaps={dashboard.roadmaps} />
+        </div>
+        <div className="grid min-w-0 gap-4">
+          {dashboard.byTopic.length ? (
+            <TopicsCard topics={dashboard.byTopic} />
+          ) : null}
+          <ActivityCard recent={dashboard.recent} now={new Date()} />
+        </div>
       </div>
     </>
+  );
+}
+
+function RoadmapsCard({ roadmaps }: Pick<Dashboard, "roadmaps">) {
+  return (
+    <SectionCard
+      title="Your roadmaps"
+      action={
+        <ButtonLink href="/roadmaps" variant="link" size="sm">
+          Open roadmaps
+        </ButtonLink>
+      }
+    >
+      {roadmaps.length ? (
+        <ul className="space-y-4">
+          {roadmaps
+            .slice(0, ROADMAP_LIMIT)
+            .map(({ id, title, solved, total }) => (
+              <li key={id} className="space-y-1.5">
+                <ProgressMeter label={title} value={solved} max={total} />
+                <p className="flex items-center justify-between text-muted-foreground">
+                  {total ? Math.floor((solved / total) * 100) : 0}% complete
+                  <Link
+                    href={`/roadmaps/${id}`}
+                    aria-label={`Continue ${title}`}
+                    className="font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    Continue
+                  </Link>
+                </p>
+              </li>
+            ))}
+        </ul>
+      ) : (
+        <EmptyState
+          icon={Map}
+          title="No roadmap started"
+          description="Your progress will show here once you follow a roadmap."
+        />
+      )}
+    </SectionCard>
+  );
+}
+
+function TopicsCard({ topics }: { topics: Dashboard["byTopic"] }) {
+  return (
+    <SectionCard
+      title="Topics"
+      description={
+        topics.length > TOPIC_LIMIT
+          ? `Solved problems in your ${TOPIC_LIMIT} largest topics.`
+          : "Solved problems in each topic."
+      }
+    >
+      <ul className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+        {topics.slice(0, TOPIC_LIMIT).map(({ slug, name, solved, total }) => (
+          <li key={slug} className="relative">
+            <ProgressMeter label={name} value={solved} max={total} />
+            <Link
+              href={`/problems?topic=${slug}`}
+              aria-label={`Show problems about ${name}`}
+              className="absolute -inset-1.5 rounded-md hover:bg-primary/5"
+            />
+          </li>
+        ))}
+      </ul>
+    </SectionCard>
+  );
+}
+
+const activityLabels: Record<RecentActivity["kind"], string> = {
+  added: "Added",
+  attempted: "Attempted",
+  solved: "Solved",
+  note: "Wrote a note",
+};
+
+function ActivityCard({
+  recent,
+  now,
+}: Pick<Dashboard, "recent"> & { now: Date }) {
+  return (
+    <SectionCard title="Recent activity">
+      {recent.length ? (
+        <ul className="divide-y">
+          {recent.map(({ kind, id, title, at }) => (
+            <li
+              key={`${kind}-${id}`}
+              className="flex items-baseline justify-between gap-4 py-2.5 first:pt-0 last:pb-0"
+            >
+              <span className="min-w-0 break-words">
+                <span className="text-muted-foreground">
+                  {activityLabels[kind]}:{" "}
+                </span>
+                <Link
+                  href={kind === "note" ? `/notes/${id}` : `/problems/${id}`}
+                  className="font-medium underline-offset-4 hover:underline"
+                >
+                  {title}
+                </Link>
+              </span>
+              <time
+                dateTime={at.toISOString()}
+                className="shrink-0 text-muted-foreground"
+              >
+                {formatDistance(at, now, { addSuffix: true })}
+              </time>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <EmptyState
+          icon={NotebookPen}
+          title="Nothing yet"
+          description="Problems you add or solve and notes you write will show here."
+        />
+      )}
+    </SectionCard>
   );
 }

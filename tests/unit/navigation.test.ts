@@ -1,5 +1,6 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -7,6 +8,7 @@ import {
   mainNavigation,
   settingsItem,
 } from "@/config/navigation";
+import { config, proxy } from "@/proxy";
 
 const items = [...mainNavigation.flatMap((group) => group.items), settingsItem];
 
@@ -40,5 +42,52 @@ describe("navigation", () => {
     );
     expect(titles).toEqual(["Intelligent Preparation", "Mistake Journal"]);
     expect(getNavigationTrail("/unknown")).toEqual([]);
+  });
+
+  it("covers the pages of single records", () => {
+    const trail = (path: string) =>
+      getNavigationTrail(path).map(({ title, href }) => [title, href]);
+    expect(trail("/notes/new")).toEqual([
+      ["My Notes", "/notes"],
+      ["New", "/notes/new"],
+    ]);
+    expect(trail("/problems/1/edit")).toEqual([
+      ["Problems", "/problems"],
+      ["Details", "/problems/1"],
+      ["Edit", "/problems/1/edit"],
+    ]);
+  });
+});
+
+describe("protected pages", () => {
+  const folder = "src/app/(dashboard)";
+  // The development gallery has no user data and answers 404 in production.
+  const isPublic = (name: string) => name === "design-system";
+
+  it("are all covered by the login redirect", () => {
+    const sections = readdirSync(folder, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && !isPublic(entry.name))
+      .map(({ name }) => `/${name}/:path*`);
+    expect([...config.matcher].sort()).toEqual(sections.sort());
+  });
+
+  it("all check the session on the server", () => {
+    const pages = readdirSync(folder, { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith("page.tsx"))
+      .filter((file) => !isPublic(file.split(path.sep)[0]));
+    expect(pages.length).toBeGreaterThan(15);
+    for (const page of pages) {
+      const source = readFileSync(path.join(folder, page), "utf8");
+      expect(source, page).toMatch(/await requireUser(Context)?\(\)/);
+    }
+  });
+
+  it("send visitors to login and remember where they were going", () => {
+    const response = proxy(
+      new NextRequest("http://localhost:3000/problems?q=sum"),
+    );
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:3000/login?next=%2Fproblems%3Fq%3Dsum",
+    );
   });
 });
