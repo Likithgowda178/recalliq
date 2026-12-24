@@ -10,6 +10,7 @@ import {
   test,
   type Records,
   text,
+  withoutAi,
 } from "./helpers";
 
 test.use({ storageState: STATE_FILE });
@@ -39,6 +40,8 @@ const routes = [
   "/calendar",
   "/calendar?view=week",
   "/ai-studio",
+  "/ai-studio?q=nothing-has-this-title",
+  "/ai-studio/new",
   "/settings",
   "/settings?tab=revision",
   "/problems/import",
@@ -55,12 +58,23 @@ const routes = [
   "[roadmap]",
   "[mistake]",
   "[mistake]/edit",
+  ...(withoutAi
+    ? []
+    : [
+        "/ai-studio/new?problem=[problem]",
+        "[aiNote]",
+        "[aiNote]/edit",
+        "[aiDraft]",
+      ]),
 ];
 
 const toPath = (route: string) =>
-  route.replace(/^\[(\w+)\]/, (_, name: keyof Records) => {
+  route.replace(/\[(\w+)\]/, (_, name: keyof Records) => {
     const records = JSON.parse(readFileSync(RECORDS_FILE, "utf8")) as Records;
-    return records[name];
+    // As a parameter only the id is needed.
+    return route.startsWith("[")
+      ? records[name]
+      : records[name].split("/").pop()!;
   });
 
 const sidebar = (page: Page) => page.locator('[data-slot="sidebar-container"]');

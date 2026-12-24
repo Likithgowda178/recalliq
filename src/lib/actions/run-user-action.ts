@@ -3,6 +3,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import type { z } from "zod";
 
+import { isWithinLimit, type limits } from "@/lib/actions/rate-limit";
 import { UserFacingError, type ActionResult } from "@/lib/actions/result";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
@@ -18,7 +19,10 @@ export async function runUserAction<Schema extends z.ZodType, Result>(
   schema: Schema,
   input: unknown,
   handler: (context: ActionContext, input: z.output<Schema>) => Promise<Result>,
-  { revalidate = true }: { revalidate?: boolean } = {},
+  {
+    revalidate = true,
+    limit = "action",
+  }: { revalidate?: boolean; limit?: keyof typeof limits } = {},
 ): Promise<ActionResult<Result>> {
   try {
     const user = await getCurrentUser();
@@ -34,7 +38,12 @@ export async function runUserAction<Schema extends z.ZodType, Result>(
       };
     }
 
-    const data = await handler({ db: getDb(), userId: user.id }, parsed.data);
+    const db = getDb();
+    if (!(await isWithinLimit(db, user.id, limit))) {
+      return { ok: false, error: "Too many requests. Try again in a minute." };
+    }
+
+    const data = await handler({ db, userId: user.id }, parsed.data);
     // Progress appears on most pages, so all of them are refreshed.
     if (revalidate) revalidatePath("/", "layout");
     return { ok: true, data };

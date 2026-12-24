@@ -15,6 +15,8 @@ import { DetailList } from "@/components/shared/detail-list";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionCard } from "@/components/shared/section-card";
+import { ProblemAiNotes } from "@/features/ai-revision/components/problem-ai-notes";
+import { listVersions } from "@/features/ai-revision/service";
 import { RecommendationLinks } from "@/features/intelligence/components/recommendation-items";
 import { getRecommendations } from "@/features/intelligence/service";
 import { MistakeItems } from "@/features/mistakes/components/mistake-items";
@@ -39,13 +41,15 @@ export default async function ProblemPage({
 }: PageProps<"/problems/[id]">) {
   const { db, user, profile, today } = await requireUserContext();
   const id = await requireIdParam(params);
-  const [problem, notes, revisions, mistakes, similar] = await Promise.all([
-    getProblem(db, user.id, id),
-    listNotes(db, user.id, { problemId: id }),
-    listHistory(db, user.id, { problemId: id }),
-    listMistakes(db, user.id, { problemId: id }),
-    getRecommendations(db, user.id, today, { problemId: id }),
-  ]);
+  const [problem, notes, aiNotes, revisions, mistakes, similar] =
+    await Promise.all([
+      getProblem(db, user.id, id),
+      listNotes(db, user.id, { problemId: id }),
+      listVersions(db, user.id, id),
+      listHistory(db, user.id, { problemId: id }),
+      listMistakes(db, user.id, { problemId: id }),
+      getRecommendations(db, user.id, today, { problemId: id }),
+    ]);
   if (!problem) notFound();
 
   return (
@@ -117,7 +121,7 @@ export default async function ProblemPage({
             )}
           </SectionCard>
           <SectionCard
-            title="Your notes"
+            title="My personal notes"
             action={
               <ButtonLink
                 href={`/notes/new?problem=${id}`}
@@ -152,6 +156,11 @@ export default async function ProblemPage({
               />
             )}
           </SectionCard>
+          <ProblemAiNotes
+            problemId={id}
+            versions={aiNotes}
+            timeZone={profile.timeZone}
+          />
           <SectionCard
             title="Mistakes"
             description={

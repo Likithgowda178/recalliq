@@ -281,6 +281,12 @@ const activityLabels: Record<RecentActivity["kind"], string> = {
   solved: "Solved",
   revised: "Revised",
   note: "Wrote a note",
+  ai_note: "Saved AI notes",
+};
+
+const activityPaths: Partial<Record<RecentActivity["kind"], string>> = {
+  note: "/notes",
+  ai_note: "/ai-studio",
 };
 
 function ActivityCard({
@@ -301,7 +307,7 @@ function ActivityCard({
                   {activityLabels[kind]}:{" "}
                 </span>
                 <Link
-                  href={kind === "note" ? `/notes/${id}` : `/problems/${id}`}
+                  href={`${activityPaths[kind] ?? "/problems"}/${id}`}
                   className="font-medium underline-offset-4 hover:underline"
                 >
                   {title}

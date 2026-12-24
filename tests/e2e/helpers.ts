@@ -11,7 +11,12 @@ export type Records = {
   note: string;
   roadmap: string;
   mistake: string;
+  /** Empty without AI. */
+  aiNote: string;
+  aiDraft: string;
 };
+
+export const withoutAi = process.env.E2E_WITHOUT_AI === "1";
 
 /**
  * Login attempts are limited per address, so every test gets its own. This
@@ -99,6 +104,23 @@ export async function addGoal(
   if (values.repeat) await dialog.getByLabel(/in a row$/).fill(values.repeat);
   await dialog.getByRole("button", { name: "Add goal" }).click();
   await expect(dialog).toBeHidden();
+}
+
+/** Generates AI notes for the problem at `address`; returns the draft's address. */
+export async function generateAiNote(
+  page: Page,
+  address: string,
+  approach = "",
+) {
+  await page.goto(`/ai-studio/new?problem=${address.split("/").pop()}`);
+  await field(page, "Your approach (optional)").fill(approach);
+  await page
+    .getByRole("button", { name: "Generate AI Revision Notes" })
+    .click();
+  await expect(page).toHaveURL(/\/ai-studio\/[0-9a-f-]{36}$/, {
+    timeout: 20_000,
+  });
+  return new URL(page.url()).pathname;
 }
 
 /** Adds a problem through the form and returns its address. */

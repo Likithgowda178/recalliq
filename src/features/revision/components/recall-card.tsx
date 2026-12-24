@@ -13,6 +13,7 @@ import { ProgressMeter } from "@/components/shared/progress-meter";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { TextList } from "@/features/ai-revision/components/note-content";
 import { MistakeItems } from "@/features/mistakes/components/mistake-items";
 import { DifficultyBadge } from "@/features/problems/components/problem-badges";
 import { platformLabels } from "@/features/problems/types";
@@ -251,6 +252,20 @@ function SavedAnswers({
             )}
           </section>
         ))}
+        {answers.aiNote ? (
+          <section className="rounded-lg border p-3">
+            <h3 className="mb-1 font-medium">AI quick revision summary</h3>
+            <TextList items={answers.aiNote.quickRevision} />
+            <ButtonLink
+              href={`/ai-studio/${answers.aiNote.id}`}
+              variant="link"
+              size="sm"
+              className="mt-1 px-0"
+            >
+              Open the AI notes
+            </ButtonLink>
+          </section>
+        ) : null}
         {!answers.remarks && answers.notes.length === 0 ? (
           <p className="text-muted-foreground">
             You have not written remarks or notes for this problem.

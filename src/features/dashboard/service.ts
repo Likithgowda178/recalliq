@@ -7,6 +7,7 @@ import {
   getTotals,
 } from "@/features/analytics/statistics";
 import type { ProblemStatus } from "@/features/problems/types";
+import { listRecentAiNotes } from "@/features/ai-revision/service";
 import { listRoadmaps } from "@/features/roadmaps/service";
 import {
   personalNotes,
@@ -18,8 +19,13 @@ import type { Database } from "@/lib/db/types";
 import { addDays, type DayString } from "@/lib/utils/dates";
 
 export type RecentActivity = {
-  kind: "added" | Exclude<ProblemStatus, "not_started"> | "revised" | "note";
-  /** Of the note, or else of the problem. */
+  kind:
+    | "added"
+    | Exclude<ProblemStatus, "not_started">
+    | "revised"
+    | "note"
+    | "ai_note";
+  /** Of the personal or AI note, or else of the problem. */
   id: string;
   title: string;
   at: Date;
@@ -30,7 +36,7 @@ async function getRecentActivity(
   userId: string,
 ): Promise<RecentActivity[]> {
   const LIMIT = 8;
-  const [added, changed, revised, notes] = await Promise.all([
+  const [added, changed, revised, notes, aiNotes] = await Promise.all([
     db
       .select({
         id: problems.id,
@@ -80,6 +86,7 @@ async function getRecentActivity(
       .where(eq(personalNotes.userId, userId))
       .orderBy(desc(personalNotes.createdAt))
       .limit(LIMIT),
+    listRecentAiNotes(db, userId, LIMIT),
   ]);
 
   const changedIds = new Set(changed.map(({ id }) => id));
@@ -94,6 +101,7 @@ async function getRecentActivity(
       .map((row) => ({ ...row, kind: "added" as const })),
     ...revised.map((row) => ({ ...row, kind: "revised" as const })),
     ...notes.map((row) => ({ ...row, kind: "note" as const })),
+    ...aiNotes.map((row) => ({ ...row, kind: "ai_note" as const })),
   ]
     .sort((a, b) => b.at.getTime() - a.at.getTime())
     .slice(0, LIMIT);

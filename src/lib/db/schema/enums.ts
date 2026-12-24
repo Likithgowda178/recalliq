@@ -36,6 +36,18 @@ export const mistakeCategories = [
 ] as const;
 export const goalKinds = ["solve", "revise", "custom"] as const;
 export const goalPeriods = ["day", "week"] as const;
+/** An AI note is a draft until the user saves it. A replaced one is archived. */
+export const aiNoteStatuses = ["draft", "saved", "archived"] as const;
+export const aiGenerationStatuses = ["running", "succeeded", "failed"] as const;
+/** Why no note was made. The first two cost nothing, so they do not count. */
+export const aiFailures = [
+  "unavailable",
+  "configuration",
+  "timeout",
+  "refused",
+  "too_long",
+  "invalid",
+] as const;
 export const roadmapCategories = [
   "full_course",
   "interview_prep",
@@ -52,5 +64,11 @@ export const solveMethod = pgEnum("solve_method", solveMethods);
 export const mistakeCategory = pgEnum("mistake_category", mistakeCategories);
 export const goalKind = pgEnum("goal_kind", goalKinds);
 export const goalPeriod = pgEnum("goal_period", goalPeriods);
+export const aiNoteStatus = pgEnum("ai_note_status", aiNoteStatuses);
+export const aiGenerationStatus = pgEnum(
+  "ai_generation_status",
+  aiGenerationStatuses,
+);
+export const aiFailure = pgEnum("ai_failure", aiFailures);
 export const roadmapCategory = pgEnum("roadmap_category", roadmapCategories);
 export const themePreference = pgEnum("theme_preference", themePreferences);

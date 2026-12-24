@@ -1,3 +1,4 @@
+export * from "./ai-notes";
 export * from "./auth";
 export * from "./enums";
 export * from "./goals";

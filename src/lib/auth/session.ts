@@ -3,6 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
 
 import { getProfile } from "@/features/settings/service";
@@ -26,6 +27,9 @@ export async function hasSessionCookie() {
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   // Public pages must not depend on the database for signed-out visitors.
   if (!(await hasSessionCookie())) return null;
+  // Links are prefetched, and that would run every query of every linked page.
+  // This keeps the database for pages that somebody really opens.
+  await connection();
   const session = await getAuth().api.getSession({ headers: await headers() });
   if (!session) return null;
   const { id, name, email, image } = session.user;

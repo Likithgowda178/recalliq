@@ -6,7 +6,12 @@ import { defineConfig } from "@playwright/test";
 const slot = Number(process.env.E2E_SLOT) || 0;
 const port = 3100 + slot;
 const databasePort = 5434 + slot;
+const openAiPort = 5534 + slot;
 const baseURL = `http://localhost:${port}`;
+
+// Set E2E_WITHOUT_AI=1 to run the suite on a server without an OpenAI key. That
+// proves that everything else works without it.
+const withoutAi = process.env.E2E_WITHOUT_AI === "1";
 
 // Windows already has Edge, so no browser download is needed there.
 // Elsewhere run `npx playwright install chromium` once.
@@ -45,6 +50,13 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
+      // Stands in for OpenAI.
+      command: "npx tsx tests/mocks/openai-server.ts",
+      env: { OPENAI_MOCK_PORT: String(openAiPort) },
+      port: openAiPort,
+      reuseExistingServer: false,
+    },
+    {
       // Tests the production build, so run `npm run build` first.
       command: `npm run start -- --port ${port}`,
       // These win over .env.local.
@@ -53,6 +65,12 @@ export default defineConfig({
         DATABASE_POOL_MAX: "1",
         BETTER_AUTH_SECRET: randomBytes(32).toString("hex"),
         BETTER_AUTH_URL: baseURL,
+        // Never the real service, even when .env.local has a key.
+        OPENAI_BASE_URL: `http://127.0.0.1:${openAiPort}/v1`,
+        OPENAI_API_KEY: withoutAi ? "" : "not-a-real-key",
+        OPENAI_MODEL: withoutAi ? "" : "mock-model",
+        OPENAI_DAILY_LIMIT: "",
+        GROQ_API_KEY: "",
       },
       port,
       reuseExistingServer: false,

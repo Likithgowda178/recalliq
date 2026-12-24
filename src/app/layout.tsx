@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 
 import { ThemeProvider } from "@/components/shared/theme-provider";
+import { getAppAddress } from "@/config/address";
 import { siteConfig } from "@/config/site";
 
 import "./globals.css";
@@ -17,7 +18,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteConfig.url),
+  metadataBase: new URL(getAppAddress(process.env) ?? "http://localhost:3000"),
   title: {
     default: siteConfig.name,
     template: `%s | ${siteConfig.name}`,

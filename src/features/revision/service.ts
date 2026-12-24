@@ -13,6 +13,7 @@ import {
 } from "drizzle-orm";
 
 import { getStreaks } from "@/features/analytics/activity";
+import { getQuickRevision } from "@/features/ai-revision/service";
 import { listMistakes } from "@/features/mistakes/service";
 import { PROBLEM_NOT_FOUND } from "@/features/problems/service";
 import { getSchedulingRules } from "@/features/revision/rules";
@@ -244,7 +245,7 @@ export async function getAnswers(
     );
   if (!tracking) throw new UserFacingError(PROBLEM_NOT_FOUND);
 
-  const [topicRows, mistakes, notes] = await Promise.all([
+  const [topicRows, mistakes, notes, aiNote] = await Promise.all([
     db
       .select({ name: topics.name })
       .from(problemTopics)
@@ -267,12 +268,15 @@ export async function getAnswers(
       )
       .orderBy(desc(personalNotes.updatedAt))
       .limit(10),
+    // Saved text from the database. Revising never calls the AI service.
+    getQuickRevision(db, userId, problemId),
   ]);
   return {
     ...tracking,
     topics: topicRows.map(({ name }) => name),
     mistakes: mistakes.items,
     notes,
+    aiNote,
   };
 }
 

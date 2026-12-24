@@ -1,8 +1,11 @@
 import "server-only";
 
+import { attachDatabasePool } from "@vercel/functions";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 
+import { withVerifiedTls } from "./connection";
+import { hideValuesInErrors } from "./hide-values";
 import * as schema from "./schema";
 
 const globalForDb = globalThis as unknown as {
@@ -24,12 +27,16 @@ export function getDb() {
     );
   }
 
+  hideValuesInErrors();
   const pool = new Pool({
-    connectionString,
+    connectionString: withVerifiedTls(connectionString),
     max: Number(process.env.DATABASE_POOL_MAX) || 10,
     connectionTimeoutMillis: 10_000,
-    idleTimeoutMillis: 30_000,
+    idleTimeoutMillis: process.env.VERCEL ? 5_000 : 30_000,
   });
+  // Vercel pauses servers that have nothing to do, and a paused server cannot
+  // close its connections. This closes them before the pause.
+  if (process.env.VERCEL) attachDatabasePool(pool);
   // Neon closes idle connections. Without a listener that would end the process.
   pool.on("error", (error) => {
     console.error("Idle database connection closed:", error.message);

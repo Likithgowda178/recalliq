@@ -12,8 +12,8 @@ import { user } from "./auth";
 import { problems, topics } from "./problems";
 
 /**
- * Notes written by the user. AI-generated revision notes must get a table of
- * their own, so that nothing generated can ever overwrite a row here.
+ * Notes written by the user. AI-generated revision notes have a table of
+ * their own, `ai_revision_notes`, so nothing generated can overwrite a row here.
  */
 export const personalNotes = pgTable(
   "personal_notes",

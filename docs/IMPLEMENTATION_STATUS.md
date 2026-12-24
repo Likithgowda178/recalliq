@@ -25,7 +25,7 @@ Complete. That stage was interface only.
 
 ## Stage 3: backend foundation and core tracker
 
-Complete. This is Development Prompt 1. It has been tested against an in-memory Postgres and not yet against Neon.
+Complete. This is Development Prompt 1.
 
 | Area      | What works                                                                                                    |
 | --------- | ------------------------------------------------------------------------------------------------------------- |
@@ -44,7 +44,7 @@ Known limits:
 
 ## Stage 4: revision engine, analytics and CSV
 
-Complete. This is Development Prompt 2. See the [testing report](TESTING_REPORT.md). Like Stage 3, it has not run against Neon.
+Complete. This is Development Prompt 2. See the [testing report](TESTING_REPORT.md).
 
 | Area              | What works                                                                                        |
 | ----------------- | ------------------------------------------------------------------------------------------------- |
@@ -65,7 +65,7 @@ Known limits:
 
 ## Stage 5: intelligent preparation
 
-Complete. This is Development Prompt 3. The rules are described in the [architecture](ARCHITECTURE.md#intelligent-preparation). Like the stages before, it has not run against Neon.
+Complete. This is Development Prompt 3. The rules are described in the [architecture](ARCHITECTURE.md#intelligent-preparation).
 
 | Area                | What works                                                                                            |
 | ------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -88,6 +88,22 @@ Known limits:
 - Attempts are a number the user types. The app cannot see submissions on other sites.
 - The calendar sends no reminders.
 
-## Not started
+## Stage 6: AI Revision Studio, system tests and deployment preparation
 
-AI Revision Studio. Its page exists and says that it is not available yet.
+Complete, except for the deployment itself. This is Development Prompt 4.
+
+| Area               | What works                                                                                                    |
+| ------------------ | ------------------------------------------------------------------------------------------------------------- |
+| AI Revision Studio | Generate on request, draft, review, edit, save, regenerate, approve, earlier versions, delete, search, limits |
+| Connections        | Problem page, recall mode and dashboard show saved AI notes. Personal notes stay separate everywhere          |
+| Security           | Headers, request limits, private logs, check of the settings. See the [security review](SECURITY_REVIEW.md)   |
+| Tests              | All 16 workflows, one problem followed through every module, every link. See the [report](TESTING_REPORT.md)  |
+| Guides             | [Deployment](DEPLOYMENT_GUIDE.md), [environment](PRODUCTION_ENVIRONMENT.md), [users](USER_GUIDE.md)           |
+
+An existing database needs `npm run db:migrate`.
+
+Known limits:
+
+- AI notes come from OpenAI's open-weight `gpt-oss-120b` on Groq's free plan (`GROQ_API_KEY`). Five real notes were judged. See the [testing report](TESTING_REPORT.md#real-ai-notes). OpenAI's own service has not been used, because it costs money. Neon is set up and tested.
+- The app is not deployed.
+- AI notes are not part of the CSV export.

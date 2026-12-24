@@ -4,6 +4,7 @@ import path from "node:path";
 import {
   addGoal,
   addProblem,
+  generateAiNote,
   expect,
   RECORDS_FILE,
   recordMistake,
@@ -13,6 +14,7 @@ import {
   type Records,
   field,
   text,
+  withoutAi,
 } from "./helpers";
 
 test("create an account with some records", async ({ page }) => {
@@ -103,10 +105,27 @@ test("create an account with some records", async ({ page }) => {
     title: "Read about segment trees",
   });
 
+  let aiNote = "";
+  let aiDraft = "";
+  if (!withoutAi) {
+    aiNote = await generateAiNote(page, problem);
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("link", { name: "Regenerate" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Delete" })).toBeVisible();
+    aiDraft = await generateAiNote(page, problem);
+  }
+
   mkdirSync(path.dirname(STATE_FILE), { recursive: true });
   await page.context().storageState({ path: STATE_FILE });
   writeFileSync(
     RECORDS_FILE,
-    JSON.stringify({ problem, note, roadmap, mistake } satisfies Records),
+    JSON.stringify({
+      problem,
+      note,
+      roadmap,
+      mistake,
+      aiNote,
+      aiDraft,
+    } satisfies Records),
   );
 });

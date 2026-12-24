@@ -2,28 +2,27 @@
 
 ## Current stack
 
-| Area        | Choice                                                   |
-| ----------- | -------------------------------------------------------- |
-| Framework   | Next.js 16 App Router, React 19                          |
-| Language    | TypeScript 5, strict mode                                |
-| Styling     | Tailwind CSS 4, configured in `globals.css`              |
-| Components  | shadcn/ui (`base-nova` style, Base UI primitives)        |
-| Icons       | Lucide React                                             |
-| Theme       | next-themes, using a `dark` class on `<html>`            |
-| Tables      | TanStack Table 9                                         |
-| Database    | PostgreSQL on Neon, through node-postgres                |
-| Data access | Drizzle ORM 0.45 with SQL migrations                     |
-| Accounts    | Better Auth 1.7, email and password                      |
-| Validation  | Zod 4                                                    |
-| Forms       | React Hook Form                                          |
-| Charts      | Recharts 3                                               |
-| Markdown    | react-markdown with GitHub extensions                    |
-| Dates       | Plain "yyyy-MM-dd" text, and date-fns for relative times |
-| Toasts      | Sonner                                                   |
-| Quality     | ESLint 10 with the Next.js rules, Prettier               |
-| Tests       | Vitest, React Testing Library, Playwright, axe           |
-
-Planned: the OpenAI SDK, installed by the stage that first uses it.
+| Area        | Choice                                                                                     |
+| ----------- | ------------------------------------------------------------------------------------------ |
+| Framework   | Next.js 16 App Router, React 19                                                            |
+| Language    | TypeScript 5, strict mode                                                                  |
+| Styling     | Tailwind CSS 4, configured in `globals.css`                                                |
+| Components  | shadcn/ui (`base-nova` style, Base UI primitives)                                          |
+| Icons       | Lucide React                                                                               |
+| Theme       | next-themes, using a `dark` class on `<html>`                                              |
+| Tables      | TanStack Table 9                                                                           |
+| Database    | PostgreSQL on Neon, through node-postgres                                                  |
+| Data access | Drizzle ORM 0.45 with SQL migrations                                                       |
+| Accounts    | Better Auth 1.7, email and password                                                        |
+| Validation  | Zod 4                                                                                      |
+| Forms       | React Hook Form                                                                            |
+| Charts      | Recharts 3                                                                                 |
+| Markdown    | react-markdown with GitHub extensions                                                      |
+| Dates       | Plain "yyyy-MM-dd" text, and date-fns for relative times                                   |
+| Toasts      | Sonner                                                                                     |
+| Quality     | ESLint 10 with the Next.js rules, Prettier                                                 |
+| AI          | OpenAI `gpt-oss-120b` at Groq, through the OpenAI Responses API and official SDK, optional |
+| Tests       | Vitest, React Testing Library, Playwright, axe                                             |
 
 ## Folders that exist now
 
@@ -37,7 +36,7 @@ src/
     layout/            App shell, sidebar, headers, breadcrumbs, user menu
     shared/            Reusable components used by several features
   config/              Site settings and the navigation list
-  features/            analytics, auth, calendar, dashboard, data-transfer,
+  features/            ai-revision, analytics, auth, calendar, dashboard, data-transfer,
                        intelligence, landing, mistakes, notes, problems,
                        revision, roadmaps, settings
   hooks/               Hooks shared between features
@@ -50,17 +49,9 @@ drizzle/               Generated database migrations
 scripts/               Seed data and the local database
 tests/unit/            Vitest tests
 tests/db/              Tests against an in-memory Postgres
+tests/mocks/           A stand-in for OpenAI
 tests/e2e/             Playwright flow, layout and accessibility tests
 docs/                  Project documentation
-```
-
-## Folders reserved for later stages
-
-Create these when they get their first real file. Git does not store empty folders.
-
-```text
-src/
-  features/            ai-revision
 ```
 
 ## Boundaries
@@ -74,7 +65,7 @@ src/
 ## How a request is handled
 
 - **Reading:** a page calls `requireUserContext()`, which returns the database, the signed-in user, their profile and today's date in their time zone. It passes the user's id to a service function such as `listProblems(db, userId, params)`.
-- **Writing:** a form calls a server action. Every action goes through `runUserAction`, which finds the user from the session, checks the input with a Zod schema and calls the service. No action accepts a user id from the browser.
+- **Writing:** a form calls a server action. Every action goes through `runUserAction`, which finds the user from the session, checks the input with a Zod schema limits how often it is called (`lib/actions/rate-limit.ts`) and calls the service. No action accepts a user id from the browser.
 - **Services** hold the business rules and all queries. They take the database as an argument, so tests can call them directly.
 - **`proxy.ts`** only looks for a session cookie, to redirect early. It proves nothing. The check that counts is in every page and action, and a test fails if a page lacks it.
 
@@ -100,9 +91,11 @@ Route handlers:
 | `revision_history`                                         | One row for each completed revision, with its rating, due date and next date                                                                                       |
 | `roadmaps`, `roadmap_sections`, `roadmap_problems`         | Curated roadmaps have no owner. Custom ones have one. Problems are linked, never copied                                                                            |
 | `user_roadmaps`                                            | Which roadmaps a user follows                                                                                                                                      |
-| `personal_notes`                                           | Notes the user wrote. AI-generated notes will get their own table                                                                                                  |
+| `personal_notes`                                           | Notes the user wrote. AI never changes them                                                                                                                        |
+| `ai_revision_notes`                                        | Notes written by AI, with their status, the text after edits, the original answer and the model                                                                    |
+| `ai_generations`                                           | One row for each request to generate, with its result and tokens. It holds no text                                                                                 |
 
-Deleting an account deletes everything that belongs to it.
+Deleting an account deletes everything that belongs to it. Only rows in `ai_generations` stay, without the user, so that the daily limit of the app still counts them.
 
 **Progress exists once per user and problem.** Solving a problem counts in every roadmap that includes it.
 
@@ -190,6 +183,33 @@ A mistake counts for its own topic, or else for each topic of its problem. It is
 - **Formula injection:** exported text that a spreadsheet would run as a formula gets an apostrophe in front. Import removes it again.
 - **Limits:** 1 MB and 2,000 rows. `next.config.ts` raises the request limit to 3 MB, because quotes and line breaks grow when they are sent.
 
+## AI Revision Studio
+
+`features/ai-revision` is the only code that uses AI. `getAiConfig()` in `openai.ts` picks the service:
+
+| Setting                             | Service                                                                  |
+| ----------------------------------- | ------------------------------------------------------------------------ |
+| `GROQ_API_KEY`                      | OpenAI's open-weight `gpt-oss-120b`, run by Groq on a free plan. It wins |
+| `OPENAI_API_KEY` and `OPENAI_MODEL` | OpenAI's own service, which costs money                                  |
+| Neither                             | Null, and the pages say that generating is not set up                    |
+
+Both take the same request through the OpenAI library. Groq does not support `store` and `safety_identifier`, so they are left out there. Its free plan allows 8,000 tokens in a minute for input and output together, so the answer may use what the input leaves of 7,800.
+
+**A generation:**
+
+1. The user presses the button. `startGeneration` checks the limits under a lock, adds a `running` row to `ai_generations`, and the action returns.
+2. The request runs after the answer was sent (`after()` in Next.js). The page asks every 2.5 seconds whether it is ready, so the user can leave.
+3. `openai.ts` asks for Structured Outputs with a strict JSON Schema. Zod then checks the answer again, for empty parts and lengths too. An answer that fails is dropped, never shown and never stored.
+4. A good answer becomes a **draft**. Approving it saves it, and the note saved before becomes an earlier version. The database allows one saved note and one draft for each problem.
+
+**Kept apart from personal notes.** They have their own table, pages and forms. Personal notes are sent only if the user ticks the box, and nothing in this feature writes to `personal_notes`.
+
+**What the prompt demands:** say what is missing in place of guessing, state no limits that were not given, list the missing parts (`missing` in the input), keep general tricks apart from observations on this problem, correct the user's approach where it is wrong, and list what is uncertain. Input is sent as JSON and described as data, not orders.
+
+**Limits:** 5 generations in an hour and 15 in 24 hours for each user, 200 in 24 hours for the app, and one at a time. Attempts that failed because the service was down or the key was wrong do not count. A generation without an answer after 150 seconds counts as cut off.
+
+**Reading costs nothing.** Saved notes come from the database, also in recall mode.
+
 ## Roadmap content
 
 A problem list is included only when its source allows reuse and the list could be checked.
@@ -204,6 +224,8 @@ Links are built from the LeetCode names in those files. Topics and difficulties 
 Striver A2Z, Striver SDE Sheet, Striver 75, Love Babbar 450 and LeetCode Top Interview 150 are listed with a link to the official page and no problems. No source was found that permits copying them, and the publishers' pages were not scraped. To add one later, put its problems in `scripts/seed/leetcode-lists.json` and run `npm run db:seed`.
 
 ## Decisions
+
+**Prefetching stops before the database.** Next.js loads linked pages ahead of time. `getCurrentUser` waits for a real visit (`connection()`), so that this brings only the empty frame of a page. Without it, one click ran the queries of every linked page.
 
 **Cache Components are on.** `next.config.ts` keeps the defaults of the official template. Components that read cookies, headers or uncached data must sit inside `<Suspense>` or below a `loading.tsx`, or the build fails.
 

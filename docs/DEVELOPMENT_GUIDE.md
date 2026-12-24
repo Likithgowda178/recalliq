@@ -2,7 +2,7 @@
 
 ## Setup
 
-You need Node.js 20.9 or newer, npm and Git.
+You need Node.js 22 or newer, npm and Git.
 
 ```powershell
 npm install
@@ -31,6 +31,8 @@ npm run db:seed
 ```
 
 Both commands are safe to run again. Run them after every change that adds a migration or changes the catalogue. Seeding never changes anything that belongs to a user.
+
+This computer is already linked to a Neon project. `.neon` (ignored by Git) names it, `neon.ts` describes it, and `neon deploy` applies that file and writes the addresses into `.env.local`. The link points to the **production** branch. To develop without touching it, run `neon checkout dev --create`, which makes a copy that expires after 7 days, or use the local database below. The local database is also much faster, because it is not on another continent.
 
 ### Local database
 
@@ -64,13 +66,14 @@ Edit the files in `src/lib/db/schema`, run `npm run db:generate -- --name what_c
 | `npm run db:seed`      | Load the catalogue and curated roadmaps    |
 | `npm run db:local`     | Run a database on this computer            |
 | `npm run db:studio`    | Browse the database with Drizzle Studio    |
+| `npm run check:env`    | Check the settings, without showing them   |
 | `npm run test:watch`   | Run those tests again on each change       |
 | `npm run test:e2e`     | Test layouts in a browser, after a build   |
 | `npm run check`        | Run lint, types, format check and tests    |
 
 ## Environment variables
 
-`.env.example` lists every variable. Put real values in `.env.local`, which Git ignores. Add a new variable to `.env.example`, without its real value, in the same change that first uses it.
+`.env.example` lists every variable. Put real values in `.env.local`, which Git ignores. `npm run check:env` tells what is missing. The AI variables are optional. For free AI notes, create a key at https://console.groq.com/keys and put it in `GROQ_API_KEY`. Then restart the server. See [production environment](PRODUCTION_ENVIRONMENT.md) for a deployment. Add a new variable to `.env.example`, without its real value, in the same change that first uses it.
 
 ## Database tests
 
@@ -83,7 +86,13 @@ npm run build
 npm run test:e2e
 ```
 
-They start their own database and server, with an account made for the run, and never use `.env.local`. They cover registration, login, sessions, problems, roadmaps, notes, the dashboard, revision, CSV files, the preparation tools, the calendar and the separation of users. They also open every page at 390, 820 and 1440 pixels wide in both themes. They check for sideways scrolling, console errors and accessibility problems. To run one screen size, add `-- --project=desktop`, or `tablet` or `mobile`. To run parts side by side, give each terminal its own `E2E_SLOT`, such as 1 and 2. Too many at once overload the computer, and tests then time out.
+They start their own database and server, with an account made for the run, and never use `.env.local`. They cover registration, login, sessions, problems, roadmaps, notes, the dashboard, revision, CSV files, the preparation tools, the calendar, AI Revision Studio, security and the separation of users. A stand-in for OpenAI (`tests/mocks/openai.ts`) answers in place of the real service, so tests cost nothing. They also open every page at 390, 820 and 1440 pixels wide in both themes. They check for sideways scrolling, console errors and accessibility problems. To run one screen size, add `-- --project=desktop`, or `tablet` or `mobile`. To run parts side by side, give each terminal its own `E2E_SLOT`, such as 1 and 2. Too many at once overload the computer, and tests then time out.
+
+To prove that the app works without OpenAI, run the suite on a server without a key:
+
+```powershell
+$env:E2E_WITHOUT_AI = "1"; npm run test:e2e; Remove-Item Env:E2E_WITHOUT_AI
+```
 
 Windows uses the installed Microsoft Edge. On other systems, run `npx playwright install chromium` once.
 
@@ -100,7 +109,7 @@ Import `cn` from `@/lib/utils` in your own components.
 
 ## Git workflow
 
-Do not work directly on `main`. Create a branch for each stage, such as `feature/stage-5-preparation`. Before committing, run `npm run check` and `npm run build`.
+Do not work directly on `main`. Create a branch for each stage, such as `feature/stage-6-ai-studio-and-deployment`. Before committing, run `npm run check` and `npm run build`.
 
 ## Known install warning
 

@@ -14,12 +14,16 @@ export async function previewImportAction(input: unknown) {
     input,
     async ({ db, userId }, file) =>
       previewImport(db, userId, file, await getToday(db, userId)),
-    { revalidate: false },
+    { revalidate: false, limit: "transfer" },
   );
 }
 
 export async function runImportAction(input: unknown) {
-  return runUserAction(importSchema, input, async ({ db, userId }, file) =>
-    runImport(db, userId, file, await getToday(db, userId)),
+  return runUserAction(
+    importSchema,
+    input,
+    async ({ db, userId }, file) =>
+      runImport(db, userId, file, await getToday(db, userId)),
+    { limit: "transfer" },
   );
 }

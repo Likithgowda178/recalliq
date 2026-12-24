@@ -5,6 +5,7 @@ import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 
+import { getAppAddress } from "@/config/address";
 import { registrationSchema } from "@/features/auth/schema";
 import { getDb } from "@/lib/db";
 import {
@@ -25,7 +26,7 @@ function createAuth() {
 
   return betterAuth({
     appName: "RecallIQ",
-    baseURL: process.env.BETTER_AUTH_URL || process.env.NEXT_PUBLIC_APP_URL,
+    baseURL: getAppAddress(process.env),
     secret: process.env.BETTER_AUTH_SECRET,
     telemetry: { enabled: false },
     database: drizzleAdapter(getDb(), {

@@ -93,7 +93,7 @@ export const verification = pgTable(
   (table) => [index("verification_identifier_idx").on(table.identifier)],
 );
 
-/** Login attempt counters, shared by every server instance. */
+/** Counters for logins, server actions and exports, shared by every server. */
 export const rateLimit = pgTable("rate_limit", {
   id: text("id").primaryKey(),
   key: text("key").notNull().unique(),
