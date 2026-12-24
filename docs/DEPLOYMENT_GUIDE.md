@@ -67,7 +67,7 @@ Remove-Item Env:DATABASE_URL_UNPOOLED
 ### 3. Create the project at Vercel
 
 1. Import the GitHub repository at https://vercel.com/new. Vercel recognises Next.js, so keep the build settings. `vercel.json` puts the servers in Singapore (`sin1`), next to the database.
-2. Open **Environment Variables**, choose **Production** only, and paste the contents of `.env.production.local`. A preview deployment must never use the production database. The names are explained in [production environment](PRODUCTION_ENVIRONMENT.md).
+2. Open **Environment Variables**, choose **Production** only, and paste the contents of `.env.production.local` into the first name field. Do this before you deploy: new or changed variables reach only a new deployment. Without them the public pages open, but registering and logging in fail. A preview deployment must never use the production database. The names are explained in [production environment](PRODUCTION_ENVIRONMENT.md).
 3. Deploy. The app takes its address from Vercel, so `BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL` are not needed. If you add your own domain later, set both to it and deploy again.
 
 HTTPS is automatic at Vercel, for its own addresses and for your own domain. With an `https://` address, login cookies are `Secure` by themselves.
