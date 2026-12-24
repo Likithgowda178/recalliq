@@ -45,6 +45,21 @@ export async function updateTheme(
     .onConflictDoUpdate({ target: userProfile.userId, set: { theme } });
 }
 
+/** Applies from the next revision on. Dates that are already set stay. */
+export async function updateRevisionIntervals(
+  db: Database,
+  userId: string,
+  revisionIntervals: number[],
+) {
+  await db
+    .insert(userProfile)
+    .values({ userId, revisionIntervals })
+    .onConflictDoUpdate({
+      target: userProfile.userId,
+      set: { revisionIntervals },
+    });
+}
+
 /** Used once, right after registration. Later changes go through settings. */
 export async function setInitialTimeZone(
   db: Database,

@@ -99,8 +99,8 @@ describe("getDashboard", () => {
       { difficulty: "hard", solved: 1, attempted: 1, notStarted: 0 },
     ]);
     expect(dashboard.byTopic).toEqual([
-      { slug: "arrays", name: "Arrays", total: 5, solved: 3 },
-      { slug: "graphs", name: "Graphs", total: 1, solved: 1 },
+      { slug: "arrays", name: "Arrays", total: 5, solved: 3, attempted: 1 },
+      { slug: "graphs", name: "Graphs", total: 1, solved: 1, attempted: 0 },
     ]);
   });
 
@@ -111,8 +111,18 @@ describe("getDashboard", () => {
     await solvedOn("2026-12-16");
     await add({ status: "attempted" });
     const { week, solvedToday } = await getDashboard(db, alice, TODAY);
-    expect(week[0]).toEqual({ day: "2026-12-17", solved: 1, attempted: 0 });
-    expect(week[6]).toEqual({ day: TODAY, solved: 2, attempted: 1 });
+    expect(week[0]).toEqual({
+      day: "2026-12-17",
+      solved: 1,
+      attempted: 0,
+      revised: 0,
+    });
+    expect(week[6]).toEqual({
+      day: TODAY,
+      solved: 2,
+      attempted: 1,
+      revised: 0,
+    });
     expect(week.reduce((sum, day) => sum + day.solved, 0)).toBe(3);
     expect(solvedToday).toBe(2);
   });
@@ -122,7 +132,12 @@ describe("getDashboard", () => {
     await setProblemStatus(db, alice, id, "attempted", TODAY);
     await setProblemStatus(db, alice, id, "solved", TODAY);
     const { week } = await getDashboard(db, alice, TODAY);
-    expect(week[6]).toEqual({ day: TODAY, solved: 1, attempted: 0 });
+    expect(week[6]).toEqual({
+      day: TODAY,
+      solved: 1,
+      attempted: 0,
+      revised: 0,
+    });
   });
 
   it("counts a streak of days in a row", async () => {

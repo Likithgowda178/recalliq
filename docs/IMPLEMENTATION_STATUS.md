@@ -35,7 +35,6 @@ Complete. This is Development Prompt 1. It has been tested against an in-memory 
 | Roadmaps  | Search, categories, topics, progress, continue where you left off, custom roadmaps                            |
 | Problems  | Add, edit, delete, search, filter, sort, pages, duplicate detection, details                                  |
 | Notes     | Markdown with preview and code blocks, tags, topics, favourites, search, link to a problem                    |
-| Revision  | Lists of due and upcoming problems, from dates the user picks                                                 |
 
 Known limits:
 
@@ -43,6 +42,27 @@ Known limits:
 - No email verification, password reset or change of email address, because there is no email service.
 - Profile images are links. There is no upload.
 
+## Stage 4: revision engine, analytics and CSV
+
+Complete. This is Development Prompt 2. See the [testing report](TESTING_REPORT.md). Like Stage 3, it has not run against Neon.
+
+| Area              | What works                                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------- |
+| Daily revision    | Queue, overdue, upcoming, history, progress for today, revision streak                            |
+| Recall mode       | Attempt first, notes on request, three ratings, skip, next problem                                |
+| Spaced repetition | Automatic dates after solving and after each rating, intervals that each user can change          |
+| Analytics         | Totals, weekly activity, difficulty, topics, roadmaps, revision ratings, success rate, streaks    |
+| Dashboard         | Revisions count in the weekly chart, the streak and recent activity                               |
+| CSV import        | Column mapping, three date formats, preview, errors by row, duplicates, result, rows not imported |
+| CSV export        | Problems, revision history and personal notes                                                     |
+
+Known limits:
+
+- An import adds problems. It does not update problems already in the list, and it does not import notes or revision history.
+- Only problems that are due can be revised. To practise earlier, change the date.
+- Reminders are not sent, because there is no email service.
+- Excel shortens cells above 32,767 characters, so very long notes are complete in the file but not in Excel.
+
 ## Not started
 
-Automatic spaced repetition, revision history, analytics, CSV import and export, pattern mastery, mistake journal, similar problems, interview readiness, study sessions in the calendar, and AI Revision Studio. Their pages exist and say that they are not available yet.
+Pattern mastery, mistake journal, similar problems, interview readiness, study sessions in the calendar, and AI Revision Studio. Their pages exist and say that they are not available yet.

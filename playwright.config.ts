@@ -1,8 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { defineConfig } from "@playwright/test";
 
-const port = 3100;
-const databasePort = 5434;
+// Set E2E_SLOT to 1, 2 and so on to run parts of the suite side by side. Each
+// slot has its own server, database and output, so they cannot disturb another.
+const slot = Number(process.env.E2E_SLOT) || 0;
+const port = 3100 + slot;
+const databasePort = 5434 + slot;
 const baseURL = `http://localhost:${port}`;
 
 // Windows already has Edge, so no browser download is needed there.
@@ -13,6 +16,7 @@ const channel =
 
 export default defineConfig({
   testDir: "tests/e2e",
+  outputDir: `test-results/slot-${slot}`,
   fullyParallel: true,
   // Every request shares one database connection, so more would only wait.
   workers: 4,

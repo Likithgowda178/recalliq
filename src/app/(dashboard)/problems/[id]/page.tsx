@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ExternalLink, NotebookPen, Pencil } from "lucide-react";
+import { Brain, ExternalLink, NotebookPen, Pencil } from "lucide-react";
 
 import { ButtonLink } from "@/components/shared/button-link";
 import { DeleteButton } from "@/components/shared/delete-button";
@@ -15,6 +15,8 @@ import { DifficultyBadge } from "@/features/problems/components/problem-badges";
 import { StatusSelect } from "@/features/problems/components/status-select";
 import { getProblem } from "@/features/problems/service";
 import { platformLabels } from "@/features/problems/types";
+import { HistoryList } from "@/features/revision/components/history-list";
+import { listHistory } from "@/features/revision/service";
 import { requireUserContext } from "@/lib/auth/session";
 import { formatDay, formatMoment } from "@/lib/utils/dates";
 import { requireIdParam } from "@/lib/utils/params";
@@ -24,11 +26,12 @@ export const metadata: Metadata = { title: "Problem" };
 export default async function ProblemPage({
   params,
 }: PageProps<"/problems/[id]">) {
-  const { db, user, profile } = await requireUserContext();
+  const { db, user, profile, today } = await requireUserContext();
   const id = await requireIdParam(params);
-  const [problem, notes] = await Promise.all([
+  const [problem, notes, revisions] = await Promise.all([
     getProblem(db, user.id, id),
     listNotes(db, user.id, { problemId: id }),
+    listHistory(db, user.id, { problemId: id }),
   ]);
   if (!problem) notFound();
 
@@ -48,6 +51,12 @@ export default async function ProblemPage({
                 <ExternalLink className="size-4" aria-hidden="true" />
                 Open on {platformLabels[problem.platform]}
               </a>
+            ) : null}
+            {problem.reviseOn && problem.reviseOn <= today ? (
+              <ButtonLink href={`/revision/recall?problem=${id}`} size="lg">
+                <Brain aria-hidden="true" />
+                Revise
+              </ButtonLink>
             ) : null}
             <ButtonLink
               href={`/problems/${id}/edit`}
@@ -69,8 +78,8 @@ export default async function ProblemPage({
                 }
                 description={
                   problem.isOwn
-                    ? "The problem and your progress on it are deleted, and it leaves your roadmaps. Your notes are kept."
-                    : "Your progress on it is deleted. The problem stays in the catalogue and your notes are kept."
+                    ? "The problem and your progress on it are deleted, and it leaves your roadmaps. Your notes and revision history are kept."
+                    : "Your progress on it is deleted. The problem stays in the catalogue. Your notes and revision history are kept."
                 }
                 successMessage={
                   problem.isOwn ? "Problem deleted" : "Problem removed"
@@ -130,6 +139,18 @@ export default async function ProblemPage({
               />
             )}
           </SectionCard>
+          {revisions.items.length ? (
+            <SectionCard
+              title="Revision history"
+              description={
+                revisions.total > revisions.items.length
+                  ? `The latest ${revisions.items.length} of ${revisions.total}.`
+                  : undefined
+              }
+            >
+              <HistoryList entries={revisions.items} showTitle={false} />
+            </SectionCard>
+          ) : null}
         </div>
         <SectionCard title="Details">
           <DetailList
@@ -167,7 +188,7 @@ export default async function ProblemPage({
                 value: problem.solvedOn && formatDay(problem.solvedOn),
               },
               {
-                label: "Revise on",
+                label: "Next revision",
                 value: problem.reviseOn && formatDay(problem.reviseOn),
               },
             ]}

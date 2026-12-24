@@ -51,6 +51,14 @@ describe("navigation", () => {
       ["My Notes", "/notes"],
       ["New", "/notes/new"],
     ]);
+    expect(trail("/revision/recall")).toEqual([
+      ["Daily Revision", "/revision"],
+      ["Recall mode", "/revision/recall"],
+    ]);
+    expect(trail("/problems/import")[1]).toEqual([
+      "Import",
+      "/problems/import",
+    ]);
     expect(trail("/problems/1/edit")).toEqual([
       ["Problems", "/problems"],
       ["Details", "/problems/1"],

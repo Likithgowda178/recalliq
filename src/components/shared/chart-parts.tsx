@@ -4,8 +4,8 @@ import type { TooltipContentProps } from "recharts";
 
 export type ChartSeries = { key: string; label: string; color: string };
 
-/** The same status has the same colour in every chart. */
-export const statusSeries = {
+/** The same thing has the same colour in every chart. */
+export const chartSeries = {
   solved: { key: "solved", label: "Solved", color: "var(--chart-1)" },
   attempted: { key: "attempted", label: "Attempted", color: "var(--chart-2)" },
   notStarted: {
@@ -13,6 +13,14 @@ export const statusSeries = {
     label: "Not started",
     color: "var(--chart-3)",
   },
+  revised: { key: "revised", label: "Revised", color: "var(--chart-4)" },
+  easy: { key: "easy", label: "Easy", color: "var(--rating-easy)" },
+  neededHints: {
+    key: "neededHints",
+    label: "Needed hints",
+    color: "var(--rating-hints)",
+  },
+  forgot: { key: "forgot", label: "Forgot", color: "var(--rating-forgot)" },
 } satisfies Record<string, ChartSeries>;
 
 export function ChartLegend({ series }: { series: ChartSeries[] }) {
@@ -67,7 +75,7 @@ type ChartTableProps = {
   caption: string;
   rowHeader: string;
   series: ChartSeries[];
-  rows: ({ label: string } & Record<string, string | number>)[];
+  rows: ({ label: string } & Partial<Record<string, string | number>>)[];
 };
 
 /** The numbers behind a chart, for screen readers. */
@@ -78,28 +86,31 @@ export function ChartTable({
   rows,
 }: ChartTableProps) {
   return (
-    <table className="sr-only">
-      <caption>{caption}</caption>
-      <thead>
-        <tr>
-          <th scope="col">{rowHeader}</th>
-          {series.map(({ key, label }) => (
-            <th key={key} scope="col">
-              {label}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.label}>
-            <th scope="row">{row.label}</th>
-            {series.map(({ key }) => (
-              <td key={key}>{row[key]}</td>
+    // A table grows to fit its caption even when hidden, so a box hides it.
+    <div className="sr-only">
+      <table>
+        <caption>{caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{rowHeader}</th>
+            {series.map(({ key, label }) => (
+              <th key={key} scope="col">
+                {label}
+              </th>
             ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.label}>
+              <th scope="row">{row.label}</th>
+              {series.map(({ key }) => (
+                <td key={key}>{row[key]}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

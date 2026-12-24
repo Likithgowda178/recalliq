@@ -5,10 +5,8 @@ import {
   desc,
   eq,
   exists,
-  gt,
   inArray,
   isNull,
-  lte,
   ne,
   or,
   sql,
@@ -23,6 +21,11 @@ import { getTitleKey, getUrlKey } from "@/features/problems/problem-url";
 import type { ProblemInput, TrackingInput } from "@/features/problems/schema";
 import { getStatusDates } from "@/features/problems/status";
 import type { ProblemStatus } from "@/features/problems/types";
+import { getSchedulingRules } from "@/features/revision/rules";
+import {
+  scheduleFirst,
+  type SchedulingRules,
+} from "@/features/revision/scheduling";
 import { UserFacingError } from "@/lib/actions/result";
 import { containsText, isUniqueViolation } from "@/lib/db/helpers";
 import {
@@ -283,6 +286,32 @@ function trackingColumns(
   };
 }
 
+type TrackedState = {
+  status: ProblemStatus;
+  solvedOn: DayString | null;
+  reviseOn: DayString | null;
+};
+
+/**
+ * The revision fields that go with a change of status. A newly solved problem
+ * gets its first revision, unless the user picked a date. After that, only a
+ * completed revision or the user's own edit moves the date.
+ */
+function revisionColumns(
+  rules: SchedulingRules,
+  next: TrackedState,
+  previousStatus: ProblemStatus,
+  today: DayString,
+) {
+  if (next.status !== "solved") return { reviseOn: null, revisionStep: 0 };
+  if (previousStatus === "solved") return {};
+  const first = scheduleFirst(rules, next.solvedOn ?? today, today);
+  return {
+    reviseOn: next.reviseOn ?? first.reviseOn,
+    revisionStep: first.step,
+  };
+}
+
 async function checkTopics(db: Database, topicIds: string[]) {
   const found = await db
     .select({ id: topics.id })
@@ -382,10 +411,17 @@ export async function createProblem(
           );
       }
 
+      const columns = trackingColumns(tracking, null, today);
       await tx.insert(userProblems).values({
         userId,
         problemId,
-        ...trackingColumns(tracking, null, today),
+        ...columns,
+        ...revisionColumns(
+          await getSchedulingRules(tx, userId),
+          columns,
+          "not_started",
+          today,
+        ),
       });
       return { kind: "created", problemId };
     });
@@ -406,8 +442,10 @@ async function saveTracking(
     attemptedOn: DayString | null;
     solvedOn: DayString | null;
     reviseOn: DayString | null;
-  }) => Partial<typeof userProblems.$inferInsert> & { status: ProblemStatus },
+  }) => Partial<typeof userProblems.$inferInsert> & TrackedState,
+  today: DayString,
 ) {
+  const rules = await getSchedulingRules(tx, userId);
   await tx
     .insert(userProblems)
     .values({ userId, problemId })
@@ -426,6 +464,7 @@ async function saveTracking(
     .update(userProblems)
     .set({
       ...next,
+      ...revisionColumns(rules, next, current.status, today),
       ...(next.status === current.status
         ? {}
         : { statusChangedAt: new Date() }),
@@ -453,8 +492,12 @@ export async function updateTracking(
   await db.transaction(async (tx) => {
     await requireVisible(tx, userId, problemId);
     await checkPattern(tx, tracking.patternId);
-    await saveTracking(tx, userId, problemId, (current) =>
-      trackingColumns(tracking, current.attemptedOn, today),
+    await saveTracking(
+      tx,
+      userId,
+      problemId,
+      (current) => trackingColumns(tracking, current.attemptedOn, today),
+      today,
     );
   });
 }
@@ -468,10 +511,13 @@ export async function setProblemStatus(
 ) {
   await db.transaction(async (tx) => {
     await requireVisible(tx, userId, problemId);
-    await saveTracking(tx, userId, problemId, (current) => ({
-      status,
-      ...getStatusDates(status, current, today),
-    }));
+    await saveTracking(
+      tx,
+      userId,
+      problemId,
+      (current) => ({ status, ...getStatusDates(status, current, today) }),
+      today,
+    );
   });
 }
 
@@ -527,8 +573,12 @@ export async function updateProblem(
     await tx
       .insert(problemTopics)
       .values(topicIds.map((topicId) => ({ problemId, topicId })));
-    await saveTracking(tx, userId, problemId, (current) =>
-      trackingColumns(tracking, current.attemptedOn, today),
+    await saveTracking(
+      tx,
+      userId,
+      problemId,
+      (current) => trackingColumns(tracking, current.attemptedOn, today),
+      today,
     );
   });
 }
@@ -559,33 +609,4 @@ export async function deleteProblem(
         ),
       );
   });
-}
-
-/** Solved problems with a revision date up to today, or after it. */
-export function listRevisions(
-  db: Database,
-  userId: string,
-  today: DayString,
-  when: "due" | "upcoming",
-  limit = 50,
-) {
-  return db
-    .select({
-      id: problems.id,
-      title: problems.title,
-      difficulty: problems.difficulty,
-      reviseOn: sql<DayString>`${userProblems.reviseOn}`,
-    })
-    .from(userProblems)
-    .innerJoin(problems, eq(problems.id, userProblems.problemId))
-    .where(
-      and(
-        eq(userProblems.userId, userId),
-        when === "due"
-          ? lte(userProblems.reviseOn, today)
-          : gt(userProblems.reviseOn, today),
-      ),
-    )
-    .orderBy(asc(userProblems.reviseOn), asc(problems.titleKey))
-    .limit(limit);
 }

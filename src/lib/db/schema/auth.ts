@@ -115,6 +115,11 @@ export const userProfile = pgTable(
     /** IANA name, checked before it is saved. */
     timeZone: text("time_zone").notNull().default("UTC"),
     theme: themePreference("theme").notNull().default("system"),
+    /** Days between revisions, from the first to the longest. */
+    revisionIntervals: smallint("revision_intervals")
+      .array()
+      .notNull()
+      .default(sql`'{1,3,7,14,30,60}'::smallint[]`),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -122,6 +127,10 @@ export const userProfile = pgTable(
     check(
       "user_profile_daily_target_check",
       sql`${table.dailyTarget} between 1 and 50`,
+    ),
+    check(
+      "user_profile_revision_intervals_check",
+      sql`cardinality(${table.revisionIntervals}) between 2 and 12 and 1 <= all(${table.revisionIntervals})`,
     ),
   ],
 );

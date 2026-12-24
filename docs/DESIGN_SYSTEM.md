@@ -19,7 +19,7 @@ All tokens are CSS variables in `src/app/globals.css`. Light values are in `:roo
 
 Status colours always come with a word or an icon, so meaning never depends on colour alone.
 
-`chart-1`, `chart-2` and `chart-3` mean solved, attempted and not started in every chart. The first two were checked for colour blindness and contrast in both themes. `chart-4` and `chart-5` are still unused greys. A chart needs a legend for two or more series, and a table for screen readers. `StatusBarChart` has both.
+`chart-1`, `chart-2` and `chart-3` mean solved, attempted and not started in every chart. The first two were checked for colour blindness and contrast in both themes. `chart-4` means revised. `rating-easy`, `rating-hints` and `rating-forgot` are shades of it. They passed the same checks. A chart needs a legend for two or more series, and a table for screen readers. `StackedBarChart` has both.
 
 ## Components
 
@@ -39,6 +39,7 @@ Status colours always come with a word or an icon, so meaning never depends on c
 | `PaginationBar`                | Page controls outside `DataTable`                                                                      |
 | `SearchBar`, `FilterPanel`     | Narrowing a list                                                                                       |
 | `ProgressMeter`                | Completed work out of a total                                                                          |
+| `StackedBarChart`              | A count split into parts, by day or by name                                                            |
 | `OptionCards`                  | One choice from a few, with descriptions                                                               |
 | `Notice`                       | Neutral information next to the content it applies to                                                  |
 | `ThemeSelector`                | Light, dark or system theme                                                                            |

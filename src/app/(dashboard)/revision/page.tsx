@@ -1,158 +1,280 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarCheck, CalendarClock, CircleCheck } from "lucide-react";
+import {
+  Brain,
+  CalendarCheck,
+  CalendarClock,
+  CircleCheck,
+  History,
+} from "lucide-react";
 
 import { ButtonLink } from "@/components/shared/button-link";
 import { EmptyState } from "@/components/shared/empty-state";
 import { GuideLayout } from "@/components/shared/guide-layout";
+import { Notice } from "@/components/shared/notice";
 import { PageHeader } from "@/components/shared/page-header";
+import { ProgressMeter } from "@/components/shared/progress-meter";
 import { SectionCard } from "@/components/shared/section-card";
+import { StatTile } from "@/components/shared/stat-tile";
 import { StepsList } from "@/components/shared/steps-list";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent } from "@/components/ui/card";
 import { DifficultyBadge } from "@/features/problems/components/problem-badges";
-import { listRevisions } from "@/features/problems/service";
+import { firstParam, parsePage } from "@/features/problems/list-params";
+import { HistoryList } from "@/features/revision/components/history-list";
+import {
+  RevisionViews,
+  revisionViews,
+  type RevisionView,
+} from "@/features/revision/components/revision-views";
+import { ScheduleButton } from "@/features/revision/components/schedule-button";
+import { UrlPagination } from "@/features/revision/components/url-pagination";
+import {
+  getRevisionSummary,
+  listHistory,
+  listRevisions,
+  REVISIONS_PAGE_SIZE,
+} from "@/features/revision/service";
 import { requireUserContext } from "@/lib/auth/session";
-import { formatDay } from "@/lib/utils/dates";
+import { formatDay, type DayString } from "@/lib/utils/dates";
 
 export const metadata: Metadata = { title: "Daily Revision" };
 
 const steps = [
   {
     title: "Solve a problem",
-    description: "Mark it as solved, then use Edit to pick a revision date.",
+    description: "Its first revision is scheduled when you mark it as solved.",
   },
   {
     title: "Try to recall it",
-    description: "Explain the approach before you look at your notes.",
+    description:
+      "Recall mode keeps your notes hidden until you have had a go at it.",
   },
   {
-    title: "Pick the next date",
+    title: "Rate how it went",
     description:
-      "Go further ahead if it was easy, sooner if it was a struggle. Automatic scheduling is not available yet.",
+      "Easy moves the next date further away. Needed hints brings it closer, and Forgot starts again from the first interval.",
   },
 ];
 
-export default async function RevisionPage() {
-  const { db, user, today } = await requireUserContext();
-  const [due, upcoming] = await Promise.all([
-    listRevisions(db, user.id, today, "due"),
-    listRevisions(db, user.id, today, "upcoming"),
-  ]);
+const emptyStates = {
+  due: {
+    icon: CalendarCheck,
+    title: "Nothing due today",
+    description: "Solved problems come back here on their revision date.",
+  },
+  overdue: {
+    icon: CircleCheck,
+    title: "Nothing overdue",
+    description: "Revisions you miss wait here until you get to them.",
+  },
+  upcoming: {
+    icon: CalendarClock,
+    title: "Nothing scheduled",
+    description: "Problems with a later revision date are listed here.",
+  },
+  history: {
+    icon: History,
+    title: "No revisions yet",
+    description: "Every revision you complete is kept here.",
+  },
+};
 
-  const queues = [
-    {
-      value: "due",
-      label: "Due",
-      icon: CalendarCheck,
-      title: "Nothing due today",
-      description:
-        "Solved problems come back here on the revision date you give them.",
-      problems: due,
-    },
-    {
-      value: "upcoming",
-      label: "Upcoming",
-      icon: CalendarClock,
-      title: "Nothing scheduled",
-      description: "Problems with a later revision date are listed here.",
-      problems: upcoming,
-    },
-    {
-      value: "completed",
-      label: "Completed",
-      icon: CircleCheck,
-      title: "Not available yet",
-      description: "A history of the problems you have revised will be here.",
-      problems: [],
-    },
-  ];
+export default async function RevisionPage({
+  searchParams,
+}: PageProps<"/revision">) {
+  const { db, user, profile, today } = await requireUserContext();
+  const params = await searchParams;
+  const requested = firstParam(params.view);
+  const view: RevisionView =
+    revisionViews.find((option) => option === requested) ?? "due";
+  const page = parsePage(params.page);
+
+  const [summary, list, history] = await Promise.all([
+    getRevisionSummary(db, user.id, today),
+    view === "history" ? null : listRevisions(db, user.id, today, view, page),
+    view === "history" ? listHistory(db, user.id, { page }) : null,
+  ]);
+  const shown = list ?? history!;
 
   return (
     <>
       <PageHeader
         title="Daily Revision"
         description="Revisit solved problems just before you would forget them."
+        actions={
+          summary.due ? (
+            <ButtonLink href="/revision/recall" size="lg">
+              <Brain aria-hidden="true" />
+              Start revising
+            </ButtonLink>
+          ) : null
+        }
       />
+      <dl className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <StatTile
+          label="Due"
+          value={summary.due}
+          detail="overdue included"
+          href="/revision"
+        />
+        <StatTile
+          label="Overdue"
+          value={summary.overdue}
+          href="/revision?view=overdue"
+        />
+        <StatTile
+          label="Revised today"
+          value={summary.doneToday}
+          href="/revision?view=history"
+        />
+        <StatTile
+          label="Revision streak"
+          value={`${summary.streak} ${summary.streak === 1 ? "day" : "days"}`}
+          detail={summary.streak ? undefined : "Revise one to start"}
+        />
+      </dl>
       <GuideLayout
         guide={
-          <SectionCard title="How revision works">
-            <StepsList steps={steps} />
-          </SectionCard>
+          <div className="grid gap-4">
+            {summary.due + summary.doneToday ? (
+              <SectionCard title="Today">
+                <ProgressMeter
+                  label={summary.due ? "Revisions done" : "All done for today"}
+                  value={summary.doneToday}
+                  max={summary.due + summary.doneToday}
+                />
+              </SectionCard>
+            ) : null}
+            <SectionCard
+              title="How revision works"
+              action={
+                <ButtonLink
+                  href="/settings?tab=revision"
+                  variant="link"
+                  size="sm"
+                >
+                  Intervals
+                </ButtonLink>
+              }
+            >
+              <StepsList steps={steps} />
+            </SectionCard>
+          </div>
         }
       >
-        <Tabs defaultValue="due" className="gap-3">
-          <TabsList className="h-9!">
-            {queues.map(({ value, label, problems }) => (
-              <TabsTrigger key={value} value={value} className="px-3">
-                {label}
-                {problems.length ? (
-                  <Badge variant="secondary">{problems.length}</Badge>
-                ) : null}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-          {queues.map(({ value, icon, title, description, problems }) => (
-            <TabsContent key={value} value={value}>
-              <Card className={problems.length ? "py-0" : undefined}>
-                {problems.length ? (
-                  <ul className="divide-y">
-                    {problems.map((problem) => (
-                      <li
-                        key={problem.id}
-                        className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
-                      >
-                        <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
-                          <Link
-                            href={`/problems/${problem.id}`}
-                            className="font-medium break-words underline-offset-4 hover:underline"
-                          >
-                            {problem.title}
-                          </Link>
-                          <p
-                            className={
-                              problem.reviseOn < today
-                                ? "text-destructive"
-                                : "text-muted-foreground"
-                            }
-                          >
-                            {problem.reviseOn === today
-                              ? "Today"
-                              : `${problem.reviseOn < today ? "Overdue since " : ""}${formatDay(problem.reviseOn)}`}
-                          </p>
-                        </div>
-                        <DifficultyBadge difficulty={problem.difficulty} />
-                        <ButtonLink
-                          href={`/problems/${problem.id}/edit`}
-                          variant="outline"
-                          aria-label={`Change the revision date of ${problem.title}`}
-                          className="ml-auto sm:ml-0"
-                        >
-                          Change date
-                        </ButtonLink>
-                      </li>
-                    ))}
-                  </ul>
+        <div className="space-y-3">
+          {summary.unscheduled ? (
+            <Notice>
+              <p>
+                {summary.unscheduled === 1
+                  ? "1 solved problem has"
+                  : `${summary.unscheduled} solved problems have`}{" "}
+                no revision date.
+              </p>
+              <div className="mt-2">
+                <ScheduleButton
+                  count={summary.unscheduled}
+                  perDay={profile.dailyTarget}
+                />
+              </div>
+            </Notice>
+          ) : null}
+          <RevisionViews
+            current={view}
+            counts={{
+              due: summary.due,
+              overdue: summary.overdue,
+              upcoming: summary.upcoming,
+            }}
+          />
+          <Card>
+            {shown.items.length === 0 ? (
+              <EmptyState
+                size="page"
+                headingLevel={2}
+                {...emptyStates[view]}
+                action={
+                  <ButtonLink href="/problems" variant="outline" size="lg">
+                    Go to problems
+                  </ButtonLink>
+                }
+              />
+            ) : (
+              <CardContent>
+                {history ? (
+                  <HistoryList entries={history.items} />
                 ) : (
-                  <EmptyState
-                    size="page"
-                    headingLevel={2}
-                    icon={icon}
-                    title={title}
-                    description={description}
-                    action={
-                      <ButtonLink href="/problems" variant="outline" size="lg">
-                        Go to problems
-                      </ButtonLink>
-                    }
-                  />
+                  <RevisionList items={list!.items} today={today} />
                 )}
-              </Card>
-            </TabsContent>
-          ))}
-        </Tabs>
+              </CardContent>
+            )}
+          </Card>
+          <UrlPagination
+            page={shown.page}
+            pageSize={REVISIONS_PAGE_SIZE}
+            totalItems={shown.total}
+          />
+        </div>
       </GuideLayout>
     </>
+  );
+}
+
+function RevisionList({
+  items,
+  today,
+}: {
+  items: Awaited<ReturnType<typeof listRevisions>>["items"];
+  today: DayString;
+}) {
+  return (
+    <ul className="divide-y">
+      {items.map(({ id, title, difficulty, reviseOn }) => {
+        const isOverdue = reviseOn < today;
+        return (
+          <li
+            key={id}
+            className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0"
+          >
+            <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
+              <Link
+                href={`/problems/${id}`}
+                className="font-medium break-words underline-offset-4 hover:underline"
+              >
+                {title}
+              </Link>
+              <p
+                className={
+                  isOverdue ? "text-destructive" : "text-muted-foreground"
+                }
+              >
+                {reviseOn === today
+                  ? "Today"
+                  : `${isOverdue ? "Overdue since " : ""}${formatDay(reviseOn)}`}
+              </p>
+            </div>
+            <DifficultyBadge difficulty={difficulty} />
+            <div className="ml-auto flex gap-2 sm:ml-0">
+              <ButtonLink
+                href={`/problems/${id}/edit`}
+                variant="ghost"
+                aria-label={`Change date for ${title}`}
+              >
+                Change date
+              </ButtonLink>
+              {reviseOn <= today ? (
+                <ButtonLink
+                  href={`/revision/recall?problem=${id}`}
+                  variant="outline"
+                  aria-label={`Revise ${title}`}
+                >
+                  Revise
+                </ButtonLink>
+              ) : null}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

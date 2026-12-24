@@ -37,8 +37,8 @@ src/
     layout/            App shell, sidebar, headers, breadcrumbs, user menu
     shared/            Reusable components used by several features
   config/              Site settings and the navigation list
-  features/            auth, calendar, dashboard, landing, notes, problems,
-                       roadmaps, settings
+  features/            analytics, auth, calendar, dashboard, data-transfer,
+                       landing, notes, problems, revision, roadmaps, settings
   hooks/               Hooks shared between features
   lib/actions/         The wrapper around every server action
   lib/auth/            Better Auth setup and session helpers
@@ -59,7 +59,7 @@ Create these when they get their first real file. Git does not store empty folde
 
 ```text
 src/
-  features/            revision, analytics, intelligence, ai-revision
+  features/            intelligence, ai-revision
 ```
 
 ## Boundaries
@@ -77,17 +77,23 @@ src/
 - **Services** hold the business rules and all queries. They take the database as an argument, so tests can call them directly.
 - **`proxy.ts`** only looks for a session cookie, to redirect early. It proves nothing. The check that counts is in every page and action, and a test fails if a page lacks it.
 
-The only route handler is `/api/auth/[...all]`, which belongs to Better Auth.
+Route handlers:
+
+| Route                | Purpose                                                                                                                                                         |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/api/auth/[...all]` | Belongs to Better Auth                                                                                                                                          |
+| `/api/export/[kind]` | `GET` downloads the signed-in user's `problems`, `revisions` or `notes` as CSV. Signed-out requests get 401. It is a route because an action cannot send a file |
 
 ## Database
 
 | Table                                                      | Holds                                                                                                                   |
 | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `user`, `session`, `account`, `verification`, `rate_limit` | Managed by Better Auth. Password hashes are in `account`                                                                |
-| `user_profile`                                             | College, graduation year, daily target, time zone, theme                                                                |
+| `user_profile`                                             | College, graduation year, daily target, time zone, theme, revision intervals                                            |
 | `topics`, `patterns`                                       | Fixed lists, loaded by the seed script                                                                                  |
 | `problems`, `problem_topics`                               | What a problem is. Without an owner it is part of the shared, read-only catalogue. With an owner only that user sees it |
-| `user_problems`                                            | One user's progress on a problem: status, dates, pattern, complexities, remarks                                         |
+| `user_problems`                                            | One user's progress on a problem: status, dates, pattern, complexities, remarks, next revision and its step             |
+| `revision_history`                                         | One row for each completed revision, with its rating, due date and next date                                            |
 | `roadmaps`, `roadmap_sections`, `roadmap_problems`         | Curated roadmaps have no owner. Custom ones have one. Problems are linked, never copied                                 |
 | `user_roadmaps`                                            | Which roadmaps a user follows                                                                                           |
 | `personal_notes`                                           | Notes the user wrote. AI-generated notes will get their own table                                                       |
@@ -96,11 +102,51 @@ Deleting an account deletes everything that belongs to it.
 
 **Progress exists once per user and problem.** Solving a problem counts in every roadmap that includes it.
 
-**Statistics are calculated, not stored.** The dashboard adds them up from `user_problems` on each visit, so they cannot disagree with the list. A problem counts as activity on the day it was first attempted and on the day it was solved. Weekly activity and streaks are based on those days, in the user's time zone. "Unsolved" is everything that is not solved, attempted problems included.
+**Statistics are calculated, not stored.** The dashboard adds them up from `user_problems` on each visit, so they cannot disagree with the list. A problem counts as activity on the day it was first attempted, on the day it was solved, and on each day it was revised. Weekly activity and streaks are based on those days, in the user's time zone. "Unsolved" is everything that is not solved, attempted problems included.
 
 **Duplicates are found by link, then by title.** A link is reduced to its problem, so the discussion page and the contest page of a problem match its main page. An equal link is refused. An equal title on the same platform is a question the user can overrule.
 
-**Revision dates are chosen by the user for now.** `user_problems.revise_on` feeds Daily Revision and the dashboard. Automatic scheduling is a later stage.
+## Revision schedule
+
+`features/revision/scheduling.ts` holds the rules as plain functions, without a database or a clock. `features/revision/service.ts` loads the data, calls them and saves the result.
+
+The intervals are 1, 3, 7, 14, 30 and 60 days. Each user can change them under Settings, Revision. How far "Needed hints" and "Forgot" go back is set in `defaultRules`.
+
+| Rating       | Next interval                       |
+| ------------ | ----------------------------------- |
+| Easy         | One longer. The longest one repeats |
+| Needed hints | One shorter, or the first one again |
+| Forgot       | The first one                       |
+
+- **First revision:** marking a problem as solved sets it, one interval after the day it was solved. If that day has passed, it is due today. A date the user picks wins.
+- **Overdue:** a missed revision stays in the queue. The next date counts from the day it was really done, never from the missed date.
+- **No duplicates:** the next date is a column of `user_problems`, which has one row for each user and problem. A second date cannot exist.
+- **Two requests at once:** the row is locked, and the request names the due date it answers. The second request finds a newer date and saves nothing.
+- **All or nothing:** the history row and the next date are saved in one transaction.
+- **History is only added to.** No code updates or deletes a row. If a problem is deleted, its history keeps the title. Deleting the account removes it all.
+- **Days, not times:** "today" is the calendar day in the user's time zone, worked out on the server.
+- **Solved problems without a date** come from imports, from before this stage, or from a user who removed the date. Daily Revision offers to spread them out, a daily target at a time.
+
+Recall mode does not send topics, pattern, complexity, remarks or notes to the browser until the user asks for them.
+
+## Statistics
+
+`features/analytics/statistics.ts` and `activity.ts` hold the queries that the dashboard and Analytics share, so both show the same numbers. Postgres does the counting. The browser receives only totals. Weeks start on Monday.
+
+- **Success rate** is the share of revisions rated Easy.
+- **On time** means revised on the day it was due.
+- **A streak** ends today or yesterday, so that it is not shown as lost before the day is over.
+
+## CSV files
+
+`features/data-transfer` has its own small CSV reader and writer, so no package was added.
+
+- **Import** checks the file twice: for the preview, and again from the start when it is confirmed. The browser's preview is never trusted. All valid rows are saved in one transaction, and only one import runs at a time for each user.
+- **Every row gets a result:** added, duplicate or error, with reasons. The rows left out can be downloaded.
+- **Duplicates** have the same link. If one side has no link, the same title on the same platform counts. A match in the shared catalogue is tracked there and not copied.
+- **Ownership:** files hold no user or record ids. Imported rows always belong to the signed-in user, and lookups see only the catalogue and that user's own problems.
+- **Formula injection:** exported text that a spreadsheet would run as a formula gets an apostrophe in front. Import removes it again.
+- **Limits:** 1 MB and 2,000 rows. `next.config.ts` raises the request limit to 3 MB, because quotes and line breaks grow when they are sent.
 
 ## Roadmap content
 

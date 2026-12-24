@@ -2,8 +2,9 @@ import { randomBytes, randomInt } from "node:crypto";
 import { test as base, expect, type Page } from "@playwright/test";
 
 /** A signed-in browser and some records, made once by setup.ts. */
-export const STATE_FILE = "test-results/.auth/state.json";
-export const RECORDS_FILE = "test-results/.auth/records.json";
+const folder = `test-results/auth-${Number(process.env.E2E_SLOT) || 0}`;
+export const STATE_FILE = `${folder}/state.json`;
+export const RECORDS_FILE = `${folder}/records.json`;
 
 export type Records = { problem: string; note: string; roadmap: string };
 

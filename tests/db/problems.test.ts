@@ -8,12 +8,12 @@ import {
   deleteProblem,
   getProblem,
   listProblems,
-  listRevisions,
   searchProblems,
   setProblemStatus,
   updateProblem,
   updateTracking,
 } from "@/features/problems/service";
+import { listRevisions } from "@/features/revision/service";
 import { problems, userProblems } from "@/lib/db/schema";
 import type { Database } from "@/lib/db/types";
 
@@ -168,7 +168,9 @@ describe("status", () => {
       reviseOn: "2026-12-30",
     });
     const titles = async (when: "due" | "upcoming") =>
-      (await listRevisions(db, alice, TODAY, when)).map(({ title }) => title);
+      (await listRevisions(db, alice, TODAY, when)).items.map(
+        ({ title }) => title,
+      );
     expect(await titles("due")).toEqual(["Due"]);
     expect(await titles("upcoming")).toEqual(["Later"]);
     await setProblemStatus(db, alice, due, "attempted", TODAY);

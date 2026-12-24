@@ -106,8 +106,13 @@ export const userProblems = pgTable(
       .defaultNow(),
     attemptedOn: date("attempted_on", { mode: "string" }),
     solvedOn: date("solved_on", { mode: "string" }),
-    /** The day the user wants to revisit the problem. */
+    /**
+     * The next revision. There is one row for each user and problem, so a
+     * problem can never have two dates waiting.
+     */
     reviseOn: date("revise_on", { mode: "string" }),
+    /** Position in the user's intervals. A success moves it one further. */
+    revisionStep: smallint("revision_step").notNull().default(0),
     patternId: uuid("pattern_id").references(() => patterns.id, {
       onDelete: "set null",
     }),
@@ -136,5 +141,10 @@ export const userProblems = pgTable(
       "user_problems_solved_on_check",
       sql`(${table.status} = 'solved') = (${table.solvedOn} is not null)`,
     ),
+    check(
+      "user_problems_revise_on_check",
+      sql`${table.reviseOn} is null or ${table.status} = 'solved'`,
+    ),
+    check("user_problems_revision_step_check", sql`${table.revisionStep} >= 0`),
   ],
 );

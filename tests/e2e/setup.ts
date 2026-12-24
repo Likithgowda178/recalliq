@@ -1,4 +1,5 @@
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
 
 import {
   addProblem,
@@ -38,6 +39,24 @@ test("create an account with some records", async ({ page }) => {
   ).toBeVisible();
   const note = new URL(page.url()).pathname;
 
+  // One completed revision, and one that is overdue.
+  for (const [title, date] of [
+    ["Revised problem", "2020-01-02"],
+    ["Overdue problem", "2020-01-03"],
+  ]) {
+    const address = await addProblem(page, { title, status: "Solved" });
+    await page.goto(`${address}/edit`);
+    await field(page, "Date solved").fill("2020-01-01");
+    await field(page, "Revise on").fill(date);
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByRole("link", { name: "Revise" })).toBeVisible();
+  }
+  await page.goto("/revision/recall");
+  await page.getByRole("button", { name: /^Needed hints/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "Overdue problem" }),
+  ).toBeVisible();
+
   await page.goto("/roadmaps");
   await page.getByRole("link", { name: "Blind 75" }).click();
   await page.getByRole("button", { name: "Start roadmap" }).click();
@@ -46,6 +65,7 @@ test("create an account with some records", async ({ page }) => {
   ).toBeVisible();
   const roadmap = new URL(page.url()).pathname;
 
+  mkdirSync(path.dirname(STATE_FILE), { recursive: true });
   await page.context().storageState({ path: STATE_FILE });
   writeFileSync(
     RECORDS_FILE,

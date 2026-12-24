@@ -94,6 +94,14 @@ const allItems = [
   settingsItem,
 ];
 
+/** Pages inside a section that are not about one record. */
+const namedPages: Record<string, string> = {
+  new: "New",
+  import: "Import",
+  export: "Export",
+  recall: "Recall mode",
+};
+
 type Crumb = Pick<NavItem, "title" | "href">;
 
 /** Returns the steps from the top-level section down to `pathname`. */
@@ -108,7 +116,9 @@ export function getNavigationTrail(pathname: string): Crumb[] {
   const [section, record, action] = pathname.split("/").slice(1);
   const parent = allItems.find(({ href }) => href === `/${section}`);
   if (!parent || !record) return [];
-  if (record === "new") return [parent, { title: "New", href: pathname }];
+  if (!action && Object.hasOwn(namedPages, record)) {
+    return [parent, { title: namedPages[record], href: pathname }];
+  }
   const details = { title: "Details", href: `${parent.href}/${record}` };
   return action === "edit"
     ? [parent, details, { title: "Edit", href: pathname }]

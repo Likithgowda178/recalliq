@@ -57,3 +57,12 @@ export function formatWeekday(day: DayString) {
   }).format(date);
   return `${weekday} ${date.getUTCDate()}`;
 }
+
+/** For example "23 Dec". */
+export function formatShortDay(day: DayString) {
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(`${day}T00:00:00Z`));
+}

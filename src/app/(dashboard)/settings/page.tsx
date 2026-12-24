@@ -1,13 +1,20 @@
 import type { Metadata } from "next";
 
 import { PageHeader } from "@/components/shared/page-header";
-import { SettingsTabs } from "@/features/settings/components/settings-tabs";
+import { firstParam } from "@/features/problems/list-params";
+import {
+  SettingsTabs,
+  settingsTabs,
+} from "@/features/settings/components/settings-tabs";
 import { requireUserContext } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Settings" };
 
-export default async function SettingsPage() {
+export default async function SettingsPage({
+  searchParams,
+}: PageProps<"/settings">) {
   const { user, profile } = await requireUserContext();
+  const tab = firstParam((await searchParams).tab);
 
   return (
     <>
@@ -17,6 +24,8 @@ export default async function SettingsPage() {
       />
       <SettingsTabs
         email={user.email}
+        intervals={profile.revisionIntervals.join(", ")}
+        initialTab={settingsTabs.find((option) => option === tab) ?? "profile"}
         profile={{
           name: user.name,
           image: user.image ?? "",

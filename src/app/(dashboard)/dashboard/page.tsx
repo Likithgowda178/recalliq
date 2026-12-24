@@ -8,9 +8,9 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { ProgressMeter } from "@/components/shared/progress-meter";
 import { SectionCard } from "@/components/shared/section-card";
+import { StackedBarChart } from "@/components/shared/stacked-bar-chart";
 import { StatTile } from "@/components/shared/stat-tile";
 import { Card } from "@/components/ui/card";
-import { StatusBarChart } from "@/features/dashboard/components/status-bar-chart";
 import {
   getDashboard,
   type Dashboard,
@@ -31,7 +31,7 @@ const plural = (count: number, one: string, many = `${one}s`) =>
 export default async function DashboardPage() {
   const { db, user, profile, today } = await requireUserContext();
   const dashboard = await getDashboard(db, user.id, today);
-  const { totals, streak, solvedToday } = dashboard;
+  const { totals, streak, solvedToday, revisedToday } = dashboard;
 
   return (
     <>
@@ -89,31 +89,37 @@ export default async function DashboardPage() {
             <StatTile
               label="To revise today"
               value={totals.dueToday}
+              detail={`${revisedToday} done today`}
               href="/revision"
             />
             <StatTile
               label="Overdue revisions"
               value={totals.overdue}
-              href="/revision"
+              href="/revision?view=overdue"
             />
             <StatTile
               label="Current streak"
               value={plural(streak, "day")}
               detail={
-                streak > 0 ? "with practice" : "Solve or attempt one to start"
+                streak > 0 ? "with practice" : "Solve or revise one to start"
               }
             />
           </dl>
           <div className="mb-4 grid gap-4 lg:grid-cols-2">
             <SectionCard
               title="Last 7 days"
-              description="Problems by the day you first attempted or solved them."
+              description="What you solved, first attempted or revised each day."
+              action={
+                <ButtonLink href="/analytics" variant="link" size="sm">
+                  All analytics
+                </ButtonLink>
+              }
             >
-              <StatusBarChart
-                caption="Problems attempted and solved in the last 7 days"
+              <StackedBarChart
+                caption="Problems solved, attempted and revised in the last 7 days"
                 rowHeader="Day"
                 direction="vertical"
-                statuses={["solved", "attempted"]}
+                parts={["solved", "attempted", "revised"]}
                 rows={dashboard.week.map(({ day, ...counts }) => ({
                   label: formatWeekday(day),
                   ...counts,
@@ -124,11 +130,11 @@ export default async function DashboardPage() {
               title="Difficulty"
               description="All the problems in your list."
             >
-              <StatusBarChart
+              <StackedBarChart
                 caption="Problems by difficulty and status"
                 rowHeader="Difficulty"
                 direction="horizontal"
-                statuses={["solved", "attempted", "notStarted"]}
+                parts={["solved", "attempted", "notStarted"]}
                 rows={dashboard.byDifficulty.map(
                   ({ difficulty, ...counts }) => ({
                     label: difficultyLabels[difficulty],
@@ -244,6 +250,7 @@ const activityLabels: Record<RecentActivity["kind"], string> = {
   added: "Added",
   attempted: "Attempted",
   solved: "Solved",
+  revised: "Revised",
   note: "Wrote a note",
 };
 
@@ -257,7 +264,7 @@ function ActivityCard({
         <ul className="divide-y">
           {recent.map(({ kind, id, title, at }) => (
             <li
-              key={`${kind}-${id}`}
+              key={`${kind}-${id}-${at.getTime()}`}
               className="flex items-baseline justify-between gap-4 py-2.5 first:pt-0 last:pb-0"
             >
               <span className="min-w-0 break-words">

@@ -308,7 +308,11 @@ export function ProblemForm({
               <FormField
                 id="problem-revise-on"
                 label="Revise on (optional)"
-                hint="It shows under Daily Revision from this day."
+                hint={
+                  defaultValues.status === "solved"
+                    ? "Left empty, the problem is not revised."
+                    : "Left empty, a first date is set for you."
+                }
                 error={errors.reviseOn?.message}
               >
                 {(field) => (
