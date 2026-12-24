@@ -141,7 +141,7 @@ One fault was found and corrected: a click on "Log in" before the page had finis
 
 - **OpenAI's own service.** It costs money, so it was left out on request. The same request was tried only with OpenAI's open-weight model at Groq.
 - **Several people who generate at once on Groq's free plan.** Its limit of 8,000 tokens in a minute is shared.
-- **Automatic restore of a live backup.** No backup has been made or restored yet.
+- **Backups.** No backup has been made or restored yet.
 - **Many requests at exactly the same moment.** The tests on Neon used several connections side by side, but no test put the locks under heavy load.
 - **Other browsers and real phones.** Only Edge at phone width was used.
 - **Excel, Google Sheets and other spreadsheets.** The files were checked as text and not opened in those programs.
