@@ -14,15 +14,18 @@ import {
   loginSchema,
   type LoginValues,
 } from "@/features/auth/schema";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { authClient } from "@/lib/auth/client";
 import { loadPage } from "@/lib/utils/leave-page";
 
 export function LoginForm() {
   const [failure, setFailure] = useState<string>();
   const [leaving, setLeaving] = useState(false);
+  const ready = useHydrated();
   const { register, handleSubmit, formState } = useForm<LoginValues>({
+    // No default values: they would replace what is typed, or filled in by the
+    // browser, before the page is ready.
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: "", password: "" },
   });
   const { errors, isSubmitting } = formState;
 
@@ -75,7 +78,8 @@ export function LoginForm() {
       </FormField>
       <Button
         type="submit"
-        disabled={isSubmitting || leaving}
+        // A click before the page is ready would only reload it.
+        disabled={!ready || isSubmitting || leaving}
         className="h-10 w-full"
       >
         {isSubmitting || leaving ? "Logging in" : "Log in"}

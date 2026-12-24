@@ -1,6 +1,6 @@
 # Deployment guide
 
-Last updated: 2026-12-24. **RecallIQ has not been deployed yet.** This guide was prepared from the official documentation and from a production build tested on a computer. Follow the [checklist](#final-checklist) before you tell anybody that the app is live.
+Last updated: 2026-12-24. RecallIQ is live at https://recalliq-eight.vercel.app (Vercel Hobby, Singapore). Every push to the default branch of the GitHub repository deploys it again.
 
 The settings themselves are described in [production environment](PRODUCTION_ENVIRONMENT.md).
 

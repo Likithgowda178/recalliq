@@ -118,3 +118,21 @@ test("change the password, then delete the account", async ({ page }) => {
   await logIn(page, { ...account, password });
   await expect(page.locator("form").getByRole("alert")).toBeVisible();
 });
+
+test("a login typed before the page is ready is not lost", async ({ page }) => {
+  const account = await register(page);
+  await logOut(page);
+  await page.route("**/_next/static/**/*.js*", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  // Not awaited, because it ends only after the scripts have loaded.
+  const loaded = page.goto("/login");
+  const button = page.getByRole("button", { name: "Log in" });
+  await expect(button).toBeDisabled();
+  await field(page, "Email").fill(account.email);
+  await field(page, "Password", { exact: true }).fill(account.password);
+  await loaded;
+  await button.click();
+  await expect(page).toHaveURL("/dashboard");
+});

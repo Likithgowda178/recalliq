@@ -131,11 +131,17 @@ The project was first in Ohio and moved to Singapore the same day. Measured from
 
 The first page after a pause takes longer. A server in Singapore next to the database will not have most of this delay.
 
+## On the live site
+
+On 2026-12-24 temporary accounts at https://recalliq-eight.vercel.app registered, added and revised a problem, wrote a note, found them after a new login, imported and exported a CSV file, and generated and saved an AI note with Groq in about 8 seconds. A second account saw nothing of the first. The session cookie is `Secure` and `HttpOnly`, `http://` leads to `https://`, and six pages fit a phone's width. All test accounts were deleted.
+
+One fault was found and corrected: a click on "Log in" before the page had finished loading reloaded it and emptied the fields. The button now waits, and what is typed early is kept.
+
 ## Not tested
 
 - **OpenAI's own service.** It costs money, so it was left out on request. The same request was tried only with OpenAI's open-weight model at Groq.
 - **Several people who generate at once on Groq's free plan.** Its limit of 8,000 tokens in a minute is shared.
-- **A live site.** The app is not deployed.
+- **Automatic restore of a live backup.** No backup has been made or restored yet.
 - **Many requests at exactly the same moment.** The tests on Neon used several connections side by side, but no test put the locks under heavy load.
 - **Other browsers and real phones.** Only Edge at phone width was used.
 - **Excel, Google Sheets and other spreadsheets.** The files were checked as text and not opened in those programs.

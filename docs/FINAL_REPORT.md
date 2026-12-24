@@ -1,6 +1,6 @@
 # Final report: Stage 6 (Development Prompt 4)
 
-2026-12-24. All 18 features are built and pass the automated tests. It runs on Neon. **It is not deployed, and the real OpenAI service has not been tried**, because it costs money.
+2026-12-24. All 18 features are built and pass the automated tests. It runs on Neon and is live at https://recalliq-eight.vercel.app. AI notes come from OpenAI's open-weight model at Groq. OpenAI's own paid service has not been tried.
 
 ## 1. Features
 

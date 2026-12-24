@@ -105,5 +105,5 @@ An existing database needs `npm run db:migrate`.
 Known limits:
 
 - AI notes come from OpenAI's open-weight `gpt-oss-120b` on Groq's free plan (`GROQ_API_KEY`). Five real notes were judged. See the [testing report](TESTING_REPORT.md#real-ai-notes). OpenAI's own service has not been used, because it costs money. Neon is set up and tested.
-- The app is not deployed.
+- The live site and local development share one database.
 - AI notes are not part of the CSV export.
