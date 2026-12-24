@@ -10,21 +10,30 @@
 | Components | shadcn/ui (`base-nova` style, Base UI primitives) |
 | Icons      | Lucide React                                      |
 | Theme      | next-themes, using a `dark` class on `<html>`     |
+| Tables     | TanStack Table 9                                  |
+| Toasts     | Sonner                                            |
 | Quality    | ESLint 10 with the Next.js rules, Prettier        |
+| Tests      | Vitest, React Testing Library, Playwright, axe    |
 
-Planned for later stages: Neon PostgreSQL, Drizzle ORM, Better Auth, Zod, React Hook Form, TanStack Table, Recharts, date-fns, Sonner, the OpenAI SDK, Vitest, React Testing Library and Playwright. Each is installed by the stage that first uses it.
+Planned for later stages: Neon PostgreSQL, Drizzle ORM, Better Auth, Zod, React Hook Form, Recharts, date-fns and the OpenAI SDK. Each is installed by the stage that first uses it.
 
 ## Folders that exist now
 
 ```text
 src/
-  app/                 Routes, root layout, global CSS
+  app/                 Root layout, landing page, global CSS
+    (auth)/            Login and registration pages
+    (dashboard)/       App pages inside the sidebar layout
   components/
     ui/                shadcn/ui components, added by its CLI
-    layout/            Page structure, such as the site header
+    layout/            App shell, sidebar, headers, breadcrumbs, user menu
     shared/            Reusable components used by several features
-  config/              Static application settings
+  config/              Site settings and the navigation list
+  features/            auth, problems, calendar, settings, landing
+  hooks/               Hooks shared between features
   lib/utils/           General helpers
+tests/unit/            Vitest tests
+tests/e2e/             Playwright layout and accessibility tests
 docs/                  Project documentation
 ```
 
@@ -34,20 +43,15 @@ Create these when they get their first real file. Git does not store empty folde
 
 ```text
 src/
-  app/(auth)/          Sign-in and sign-up pages
-  app/(dashboard)/     Pages that require a signed-in user
   app/api/             Route handlers
-  features/            auth, dashboard, roadmaps, problems, notes,
-                       revision, analytics, intelligence, calendar,
-                       ai-revision
+  features/            dashboard, roadmaps, notes, revision, analytics,
+                       intelligence, ai-revision
   lib/db/              Database client and schema
   lib/auth/            Better Auth setup and session helpers
   lib/validations/     Zod schemas shared between features
-  hooks/               Hooks shared between features
   types/               Types shared between features
 drizzle/               Generated database migrations
 scripts/               Seed and maintenance scripts
-tests/                 Test setup and end-to-end tests
 ```
 
 ## Boundaries
@@ -63,5 +67,11 @@ tests/                 Test setup and end-to-end tests
 **Cache Components are on.** `next.config.ts` keeps the defaults of the official template. Components that read cookies, headers or uncached data must sit inside `<Suspense>`, or the build fails. This matters from the authentication stage onward.
 
 **The theme follows the system until the visitor chooses one.** The choice is saved in local storage. Colours are CSS variables, so components use names such as `bg-background` and `text-primary` rather than fixed colours.
+
+**The app pages are open for now.** Nothing in `(dashboard)` checks for a signed-in user, because there are no accounts and no data. The authentication stage must add that check on the server.
+
+**Layout state comes from the browser.** Screen width, theme, sidebar choice and today's date are unknown on the server. Components that need them use `useSyncExternalStore`, so the first render matches the server and then updates. On a tablet the sidebar briefly starts open for this reason.
+
+**`npm run test:e2e` tests the production build.** It uses port 3100, so it can run beside the development server.
 
 **TypeScript stays on version 5.** TypeScript 7 is available, but the installed ESLint tooling supports versions below 6.1.

@@ -1,0 +1,143 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { ChevronDown } from "lucide-react";
+
+import { BrandMark } from "@/components/shared/brand";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuAction,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
+  useSidebar,
+} from "@/components/ui/sidebar";
+import {
+  mainNavigation,
+  settingsItem,
+  type NavItem,
+} from "@/config/navigation";
+import { siteConfig } from "@/config/site";
+import { cn } from "@/lib/utils";
+
+export function AppSidebar() {
+  return (
+    <Sidebar collapsible="icon">
+      <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col">
+        <SidebarHeader className="h-14 justify-center border-b px-2.5">
+          <Link
+            href="/"
+            aria-label={`${siteConfig.name} home`}
+            className="flex w-fit items-center gap-2 rounded-md font-semibold tracking-tight"
+          >
+            <BrandMark />
+            <span className="group-data-[collapsible=icon]:hidden">
+              {siteConfig.name}
+            </span>
+          </Link>
+        </SidebarHeader>
+        <SidebarContent>
+          {mainNavigation.map((group) => (
+            <SidebarGroup key={group.label}>
+              <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu className="gap-0.5">
+                  {group.items.map((item) => (
+                    <NavMenuItem key={item.href} item={item} />
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          ))}
+        </SidebarContent>
+        <SidebarFooter className="border-t">
+          <SidebarMenu>
+            <NavMenuItem item={settingsItem} />
+          </SidebarMenu>
+        </SidebarFooter>
+      </nav>
+    </Sidebar>
+  );
+}
+
+function NavMenuItem({ item }: { item: NavItem }) {
+  const pathname = usePathname();
+  const { setOpenMobile, state, isMobile } = useSidebar();
+  const [expanded, setExpanded] = useState(true);
+
+  const closeDrawer = () => setOpenMobile(false);
+  const isCurrent = pathname === item.href;
+  const hasCurrentChild =
+    item.children?.some((child) => child.href === pathname) ?? false;
+  // Child links are hidden in these states, so the parent marks the section.
+  const childrenHidden = !expanded || (state === "collapsed" && !isMobile);
+
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        tooltip={item.title}
+        isActive={isCurrent || (hasCurrentChild && childrenHidden)}
+        className="max-md:h-10"
+        render={
+          <Link
+            href={item.href}
+            aria-current={isCurrent ? "page" : undefined}
+            onClick={closeDrawer}
+          />
+        }
+      >
+        <item.icon aria-hidden="true" />
+        <span>{item.title}</span>
+      </SidebarMenuButton>
+      {item.children ? (
+        <>
+          <SidebarMenuAction
+            aria-label={`${expanded ? "Hide" : "Show"} ${item.title} pages`}
+            aria-expanded={expanded}
+            onClick={() => setExpanded((value) => !value)}
+            className="max-md:top-2.5!"
+          >
+            <ChevronDown
+              className={cn("transition-transform", !expanded && "-rotate-90")}
+              aria-hidden="true"
+            />
+          </SidebarMenuAction>
+          {expanded ? (
+            <SidebarMenuSub className="mt-0.5 mr-0 pr-0">
+              {item.children.map((child) => (
+                <SidebarMenuSubItem key={child.href}>
+                  <SidebarMenuSubButton
+                    isActive={pathname === child.href}
+                    className="max-md:h-10"
+                    render={
+                      <Link
+                        href={child.href}
+                        aria-current={
+                          pathname === child.href ? "page" : undefined
+                        }
+                        onClick={closeDrawer}
+                      />
+                    }
+                  >
+                    <span>{child.title}</span>
+                  </SidebarMenuSubButton>
+                </SidebarMenuSubItem>
+              ))}
+            </SidebarMenuSub>
+          ) : null}
+        </>
+      ) : null}
+    </SidebarMenuItem>
+  );
+}

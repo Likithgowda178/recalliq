@@ -1,0 +1,34 @@
+import type { Metadata } from "next";
+import { Layers } from "lucide-react";
+
+import { ButtonLink } from "@/components/shared/button-link";
+import { EmptyState } from "@/components/shared/empty-state";
+import { PageHeader } from "@/components/shared/page-header";
+import { Card } from "@/components/ui/card";
+
+export const metadata: Metadata = { title: "Similar Problems" };
+
+export default function SimilarProblemsPage() {
+  return (
+    <>
+      <PageHeader
+        title="Similar Problems"
+        description="More practice for an idea you have just learned."
+      />
+      <Card>
+        <EmptyState
+          size="page"
+          headingLevel={2}
+          icon={Layers}
+          title="No suggestions yet"
+          description="Suggestions are based on problems you have solved, so they start after your first few."
+          action={
+            <ButtonLink href="/problems" variant="outline" size="lg">
+              Go to problems
+            </ButtonLink>
+          }
+        />
+      </Card>
+    </>
+  );
+}

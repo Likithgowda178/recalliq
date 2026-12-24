@@ -1,31 +1,64 @@
-import { CalendarCheck, ListChecks, Map, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import {
+  CalendarCheck,
+  ChartNoAxesColumn,
+  ListChecks,
+  Map,
+  NotebookPen,
+  Target,
+  type LucideIcon,
+} from "lucide-react";
 
 import { SiteHeader } from "@/components/layout/site-header";
-import { buttonVariants } from "@/components/ui/button";
+import { ButtonLink } from "@/components/shared/button-link";
 import { siteConfig } from "@/config/site";
+import { RecallCurve } from "@/features/landing/components/recall-curve";
 
-const plannedFeatures: {
+const features: {
   title: string;
   description: string;
   icon: LucideIcon;
+  href: string;
 }[] = [
   {
     title: "Follow a roadmap",
     description:
       "Work through DSA topics in a sensible order and see how far you have come.",
     icon: Map,
+    href: "/roadmaps",
   },
   {
     title: "Track every problem",
-    description:
-      "Record what you solved, how hard it was, and the notes you want to keep.",
+    description: "Record what you solved, how hard it was, and what is left.",
     icon: ListChecks,
+    href: "/problems",
   },
   {
     title: "Revise on schedule",
     description:
       "Get a daily list of problems to revisit, spaced so that they stay with you.",
     icon: CalendarCheck,
+    href: "/revision",
+  },
+  {
+    title: "Keep your own notes",
+    description:
+      "Write down the key idea in your words, next to the problem it belongs to.",
+    icon: NotebookPen,
+    href: "/notes",
+  },
+  {
+    title: "See your progress",
+    description: "Find out which topics you practise and which you avoid.",
+    icon: ChartNoAxesColumn,
+    href: "/analytics",
+  },
+  {
+    title: "Prepare for interviews",
+    description:
+      "Spot weak patterns and repeated mistakes before an interviewer does.",
+    icon: Target,
+    href: "/preparation",
   },
 ];
 
@@ -33,50 +66,68 @@ export default function HomePage() {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 sm:px-6">
-        <section className="py-16 sm:py-24">
-          <h1 className="max-w-2xl text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
-            Remember the problems you have already solved
-          </h1>
-          <p className="mt-5 max-w-xl text-lg text-pretty text-muted-foreground">
-            {siteConfig.description}
-          </p>
-          <a
-            href="#planned"
-            className={buttonVariants({
-              size: "lg",
-              className: "mt-8 h-11 px-5",
-            })}
-          >
-            See what is coming
-          </a>
+      <main className="mx-auto w-full max-w-page flex-1 px-page">
+        <section className="grid items-center gap-10 py-12 sm:py-16 lg:grid-cols-2 lg:gap-14 lg:py-20">
+          <div>
+            <h1 className="text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
+              Remember the problems you have already solved
+            </h1>
+            <p className="mt-5 max-w-xl text-lg text-pretty text-muted-foreground">
+              {siteConfig.description}
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <ButtonLink href="/dashboard" size="lg" className="h-11 px-5">
+                Explore the app
+              </ButtonLink>
+              <ButtonLink
+                href="/register"
+                variant="outline"
+                size="lg"
+                className="h-11 px-5"
+              >
+                Create account
+              </ButtonLink>
+            </div>
+          </div>
+          <RecallCurve />
         </section>
 
         <section
-          id="planned"
-          aria-labelledby="planned-heading"
+          aria-labelledby="features-heading"
           className="border-t py-12 sm:py-16"
         >
           <h2
-            id="planned-heading"
+            id="features-heading"
             className="text-2xl font-semibold tracking-tight"
           >
-            Planned for the first release
+            What RecallIQ is being built to do
           </h2>
-          <ul className="mt-8 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-            {plannedFeatures.map(({ title, description, icon: Icon }) => (
+          <p className="mt-2 max-w-reading text-muted-foreground">
+            The screens are ready to look at. Saving your own work comes next.
+          </p>
+          <ul className="mt-8 grid gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+            {features.map(({ title, description, icon: Icon, href }) => (
               <li key={title}>
                 <Icon className="size-6 text-primary" aria-hidden="true" />
-                <h3 className="mt-4 font-medium">{title}</h3>
-                <p className="mt-2 text-muted-foreground">{description}</p>
+                <h3 className="mt-3 font-medium">
+                  <Link
+                    href={href}
+                    className="underline-offset-4 hover:underline"
+                  >
+                    {title}
+                  </Link>
+                </h3>
+                <p className="mt-1 text-pretty text-muted-foreground">
+                  {description}
+                </p>
               </li>
             ))}
           </ul>
         </section>
       </main>
       <footer className="border-t">
-        <p className="mx-auto w-full max-w-5xl px-4 py-6 text-sm text-muted-foreground sm:px-6">
-          {siteConfig.name} is in development.
+        <p className="mx-auto w-full max-w-page px-page py-6 text-sm text-muted-foreground">
+          {siteConfig.name} is free and in development.
         </p>
       </footer>
     </>
