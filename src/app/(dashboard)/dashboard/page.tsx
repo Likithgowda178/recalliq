@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { formatDistance } from "date-fns";
-import { ListChecks, Map, NotebookPen, Plus } from "lucide-react";
+import { Flag, ListChecks, Map, NotebookPen, Plus } from "lucide-react";
 
 import { ButtonLink } from "@/components/shared/button-link";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -11,11 +11,16 @@ import { SectionCard } from "@/components/shared/section-card";
 import { StackedBarChart } from "@/components/shared/stacked-bar-chart";
 import { StatTile } from "@/components/shared/stat-tile";
 import { Card } from "@/components/ui/card";
+import { GoalList } from "@/features/calendar/components/goal-list";
+import { getCurrentGoals } from "@/features/calendar/service";
 import {
   getDashboard,
   type Dashboard,
   type RecentActivity,
 } from "@/features/dashboard/service";
+import { PreparationCard } from "@/features/intelligence/components/preparation-card";
+import { getInterviewReadiness } from "@/features/intelligence/service";
+import { getMistakeStatistics } from "@/features/mistakes/service";
 import { difficultyLabels } from "@/features/problems/types";
 import { requireUserContext } from "@/lib/auth/session";
 import { formatWeekday } from "@/lib/utils/dates";
@@ -30,7 +35,12 @@ const plural = (count: number, one: string, many = `${one}s`) =>
 
 export default async function DashboardPage() {
   const { db, user, profile, today } = await requireUserContext();
-  const dashboard = await getDashboard(db, user.id, today);
+  const [dashboard, goals, readiness, mistakes] = await Promise.all([
+    getDashboard(db, user.id, today),
+    getCurrentGoals(db, user.id, today),
+    getInterviewReadiness(db, user.id, today),
+    getMistakeStatistics(db, user.id, today),
+  ]);
   const { totals, streak, solvedToday, revisedToday } = dashboard;
 
   return (
@@ -166,9 +176,28 @@ export default async function DashboardPage() {
               max={profile.dailyTarget}
             />
           </SectionCard>
+          <SectionCard
+            title="Goals for today and this week"
+            action={
+              <ButtonLink href="/calendar" variant="link" size="sm">
+                Open calendar
+              </ButtonLink>
+            }
+          >
+            {goals.length ? (
+              <GoalList goals={goals} today={today} isCompact />
+            ) : (
+              <EmptyState
+                icon={Flag}
+                title="No goals set"
+                description="Plan problems and revisions for a day or a week in the calendar."
+              />
+            )}
+          </SectionCard>
           <RoadmapsCard roadmaps={dashboard.roadmaps} />
         </div>
         <div className="grid min-w-0 gap-4">
+          <PreparationCard readiness={readiness} mistakes={mistakes} />
           {dashboard.byTopic.length ? (
             <TopicsCard topics={dashboard.byTopic} />
           ) : null}

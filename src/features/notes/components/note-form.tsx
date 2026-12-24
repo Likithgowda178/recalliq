@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { X } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
@@ -19,7 +18,7 @@ import {
 import { createNoteAction, updateNoteAction } from "@/features/notes/actions";
 import { MarkdownEditor } from "@/features/notes/components/markdown-editor";
 import { noteSchema, type NoteFormValues } from "@/features/notes/schema";
-import { ProblemPicker } from "@/features/problems/components/problem-picker";
+import { ProblemField } from "@/features/problems/components/problem-field";
 import type { ReferenceOption } from "@/features/problems/types";
 import { useLeaveWarning } from "@/hooks/use-leave-warning";
 
@@ -157,28 +156,11 @@ export function NoteForm({
             </FormField>
           </div>
 
-          <fieldset>
-            <legend className="mb-1.5 text-sm leading-none font-medium">
-              Problem (optional)
-            </legend>
-            {problemTitle ? (
-              <div className="flex items-center gap-2 rounded-lg border py-1 pr-1 pl-3">
-                <span className="min-w-0 flex-1 text-sm break-words">
-                  {problemTitle}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Remove the problem from this note"
-                  onClick={() => setProblem(null)}
-                >
-                  <X aria-hidden="true" />
-                </Button>
-              </div>
-            ) : (
-              <ProblemPicker label="Find a problem" onPick={setProblem} />
-            )}
-          </fieldset>
+          <ProblemField
+            title={problemTitle}
+            removeLabel="Remove the problem from this note"
+            onChange={setProblem}
+          />
 
           <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm">
             <input

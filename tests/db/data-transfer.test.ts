@@ -239,6 +239,8 @@ describe("export", () => {
         "Times revised": "1",
         "Last revised": TODAY,
         "Last rating": "Needed hints",
+        "How solved": "",
+        Attempts: "",
       },
     ]);
     expect(await table("revisions")).toEqual([

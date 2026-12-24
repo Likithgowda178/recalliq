@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarCheck, ChartNoAxesColumn, Map } from "lucide-react";
+import {
+  CalendarCheck,
+  ChartNoAxesColumn,
+  Map,
+  NotebookText,
+  Shapes,
+} from "lucide-react";
 
 import { ButtonLink } from "@/components/shared/button-link";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -16,6 +22,16 @@ import {
   WEEKS_SHOWN,
   type Analytics,
 } from "@/features/analytics/service";
+import {
+  getPatternMastery,
+  type PatternMastery,
+} from "@/features/intelligence/service";
+import { MistakeKinds } from "@/features/mistakes/components/mistake-statistics";
+import {
+  getMistakeStatistics,
+  RECENT_DAYS,
+  type MistakeStatistics,
+} from "@/features/mistakes/service";
 import { difficultyLabels } from "@/features/problems/types";
 import { requireUserContext } from "@/lib/auth/session";
 import { formatShortDay } from "@/lib/utils/dates";
@@ -29,7 +45,11 @@ const percent = (part: number, total: number) =>
 
 export default async function AnalyticsPage() {
   const { db, user, today } = await requireUserContext();
-  const analytics = await getAnalytics(db, user.id, today);
+  const [analytics, patterns, mistakes] = await Promise.all([
+    getAnalytics(db, user.id, today),
+    getPatternMastery(db, user.id, today),
+    getMistakeStatistics(db, user.id, today),
+  ]);
   const { totals, studyStreak, revisions } = analytics;
 
   if (totals.total === 0 && revisions.total === 0) {
@@ -128,6 +148,8 @@ export default async function AnalyticsPage() {
           <TopicsSection topics={analytics.byTopic} />
           <RoadmapsSection roadmaps={analytics.roadmaps} />
         </div>
+        <PatternsSection patterns={patterns} />
+        <MistakesSection mistakes={mistakes} />
       </div>
     </>
   );
@@ -239,6 +261,80 @@ function TopicsSection({ topics }: { topics: Analytics["byTopic"] }) {
           notStarted: total - solved - attempted,
         }))}
       />
+    </SectionCard>
+  );
+}
+
+function PatternsSection({ patterns }: { patterns: PatternMastery }) {
+  const scored = patterns
+    .filter(({ assessment }) => assessment.score !== null)
+    .sort((a, b) => b.assessment.score! - a.assessment.score!);
+  return (
+    <SectionCard
+      title="Pattern mastery"
+      description={`${scored.length} of ${patterns.length} patterns have enough practice for a score.`}
+      action={
+        <ButtonLink
+          href="/preparation/pattern-mastery"
+          variant="link"
+          size="sm"
+        >
+          All patterns
+        </ButtonLink>
+      }
+    >
+      {scored.length ? (
+        <ul className="space-y-4">
+          {scored.map(({ slug, name, assessment }) => (
+            <li key={slug} className="relative">
+              <ProgressMeter label={name} value={assessment.score!} max={100} />
+              <Link
+                href={`/preparation/pattern-mastery/${slug}`}
+                aria-label={`Show ${name}`}
+                className="absolute -inset-1.5 rounded-md hover:bg-primary/5"
+              />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <EmptyState
+          icon={Shapes}
+          title="No scores yet"
+          description="A pattern gets a score after 3 solved and rated problems."
+        />
+      )}
+    </SectionCard>
+  );
+}
+
+function MistakesSection({ mistakes }: { mistakes: MistakeStatistics }) {
+  return (
+    <SectionCard
+      title="Mistakes"
+      description={
+        mistakes.total
+          ? `${plural(mistakes.total, "mistake")} by kind. Recent means the last ${RECENT_DAYS} days.`
+          : undefined
+      }
+      action={
+        <ButtonLink
+          href="/preparation/mistake-journal"
+          variant="link"
+          size="sm"
+        >
+          Open journal
+        </ButtonLink>
+      }
+    >
+      {mistakes.total ? (
+        <MistakeKinds byCategory={mistakes.byCategory} />
+      ) : (
+        <EmptyState
+          icon={NotebookText}
+          title="No mistakes recorded"
+          description="Kinds of mistakes you record are compared here."
+        />
+      )}
     </SectionCard>
   );
 }

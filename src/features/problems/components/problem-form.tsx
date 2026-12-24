@@ -44,6 +44,8 @@ import {
   platformLabels,
   platforms,
   problemStatuses,
+  solveMethodLabels,
+  solveMethods,
   statusLabels,
   type ReferenceOption,
 } from "@/features/problems/types";
@@ -57,6 +59,8 @@ export const emptyProblem: ProblemFormValues = {
   status: "not_started",
   solvedOn: "",
   reviseOn: "",
+  solvedHow: "",
+  attempts: "",
   patternId: "",
   timeComplexity: "",
   spaceComplexity: "",
@@ -290,6 +294,37 @@ export function ProblemForm({
           </SelectField>
           {status === "solved" ? (
             <>
+              <SelectField
+                id="problem-solved-how"
+                label="How you solved it (optional)"
+                hint="Used for your mastery and readiness scores."
+                name="solvedHow"
+                register={register}
+                error={errors.solvedHow?.message}
+              >
+                <NativeSelectOption value="">Not set</NativeSelectOption>
+                {solveMethods.map((value) => (
+                  <NativeSelectOption key={value} value={value}>
+                    {solveMethodLabels[value]}
+                  </NativeSelectOption>
+                ))}
+              </SelectField>
+              <FormField
+                id="problem-attempts"
+                label="Attempts (optional)"
+                hint="How many tries it took."
+                error={errors.attempts?.message}
+              >
+                {(field) => (
+                  <Input
+                    {...field}
+                    {...register("attempts")}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    className="h-9"
+                  />
+                )}
+              </FormField>
               <FormField
                 id="problem-solved-on"
                 label="Date solved"
@@ -443,7 +478,8 @@ function SimilarNotice({
 type SelectFieldProps = {
   id: string;
   label: string;
-  name: "platform" | "difficulty" | "status" | "patternId";
+  hint?: string;
+  name: "platform" | "difficulty" | "status" | "patternId" | "solvedHow";
   register: UseFormRegister<ProblemFormValues>;
   error?: string;
   children: ReactNode;

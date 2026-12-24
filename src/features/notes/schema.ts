@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const optionalId = z
+export const optionalId = z
   .union([z.literal(""), z.uuid("Choose an option from the list.")])
   .transform((value) => value || null);
 
@@ -15,6 +15,16 @@ export function parseTags(value: string) {
   return [...new Set(tags)];
 }
 
+export const tagsField = z
+  .string()
+  .max(1000, "Use fewer tags.")
+  .transform(parseTags)
+  .refine((tags) => tags.length <= 10, "Use at most 10 tags.")
+  .refine(
+    (tags) => tags.every((tag) => tag.length <= 40),
+    "Use at most 40 characters for a tag.",
+  );
+
 export const noteSchema = z.object({
   title: z
     .string()
@@ -24,15 +34,7 @@ export const noteSchema = z.object({
   content: z.string().max(50_000, "Use at most 50,000 characters."),
   problemId: optionalId,
   topicId: optionalId,
-  tags: z
-    .string()
-    .max(1000, "Use fewer tags.")
-    .transform(parseTags)
-    .refine((tags) => tags.length <= 10, "Use at most 10 tags.")
-    .refine(
-      (tags) => tags.every((tag) => tag.length <= 40),
-      "Use at most 40 characters for a tag.",
-    ),
+  tags: tagsField,
   isFavorite: z.boolean(),
 });
 

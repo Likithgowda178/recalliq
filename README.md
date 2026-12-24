@@ -2,7 +2,7 @@
 
 A free platform for learning data structures and algorithms, tracking solved problems, and revising them on a schedule.
 
-Accounts, the dashboard, roadmaps, the problem tracker, personal notes, spaced revision, analytics and CSV import and export work. Interview preparation is still to come. See [implementation status](docs/IMPLEMENTATION_STATUS.md).
+Accounts, the dashboard, roadmaps, the problem tracker, personal notes, spaced revision, analytics, CSV import and export, interview preparation and the study calendar work. AI Revision Studio is still to come. See [implementation status](docs/IMPLEMENTATION_STATUS.md).
 
 ## Quick start
 

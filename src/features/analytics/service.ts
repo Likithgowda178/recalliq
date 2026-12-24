@@ -10,7 +10,7 @@ import {
 import { listRoadmaps } from "@/features/roadmaps/service";
 import { revisionHistory } from "@/lib/db/schema";
 import type { Database } from "@/lib/db/types";
-import { addDays, type DayString } from "@/lib/utils/dates";
+import { addDays, getWeekStart, type DayString } from "@/lib/utils/dates";
 
 export const WEEKS_SHOWN = 12;
 export const REVISION_DAYS_SHOWN = 14;
@@ -60,12 +60,6 @@ async function getRevisionDays(db: Database, userId: string, today: DayString) {
       forgot: row?.forgot ?? 0,
     };
   });
-}
-
-/** The Monday of the week that holds `day`. */
-export function getWeekStart(day: DayString): DayString {
-  const weekday = (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
-  return addDays(day, -weekday);
 }
 
 export async function getAnalytics(

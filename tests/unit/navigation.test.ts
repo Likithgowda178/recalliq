@@ -59,6 +59,13 @@ describe("navigation", () => {
       "Import",
       "/problems/import",
     ]);
+    expect(trail("/preparation/mistake-journal/1/edit")).toEqual([
+      ["Intelligent Preparation", "/preparation"],
+      ["Mistake Journal", "/preparation/mistake-journal"],
+      ["Details", "/preparation/mistake-journal/1"],
+      ["Edit", "/preparation/mistake-journal/1/edit"],
+    ]);
+    expect(trail("/preparation/pattern-mastery/heap")).toHaveLength(3);
     expect(trail("/problems/1/edit")).toEqual([
       ["Problems", "/problems"],
       ["Details", "/problems/1"],

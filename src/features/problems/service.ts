@@ -20,7 +20,7 @@ import {
 import { getTitleKey, getUrlKey } from "@/features/problems/problem-url";
 import type { ProblemInput, TrackingInput } from "@/features/problems/schema";
 import { getStatusDates } from "@/features/problems/status";
-import type { ProblemStatus } from "@/features/problems/types";
+import type { ProblemStatus, SolveMethod } from "@/features/problems/types";
 import { getSchedulingRules } from "@/features/revision/rules";
 import {
   scheduleFirst,
@@ -180,6 +180,8 @@ export async function getProblem(
       attemptedOn: userProblems.attemptedOn,
       solvedOn: userProblems.solvedOn,
       reviseOn: userProblems.reviseOn,
+      solvedHow: userProblems.solvedHow,
+      attempts: userProblems.attempts,
       timeComplexity: userProblems.timeComplexity,
       spaceComplexity: userProblems.spaceComplexity,
       remarks: userProblems.remarks,
@@ -273,6 +275,18 @@ function checkDays(
   }
 }
 
+/** How the problem was solved, as far as that makes sense for its status. */
+const effortColumns = (
+  status: ProblemStatus,
+  {
+    solvedHow,
+    attempts,
+  }: { solvedHow: SolveMethod | null; attempts: number | null },
+) => ({
+  solvedHow: status === "solved" ? solvedHow : null,
+  attempts: status === "not_started" ? null : attempts,
+});
+
 function trackingColumns(
   input: TrackingInput,
   attemptedOn: DayString | null,
@@ -282,6 +296,7 @@ function trackingColumns(
   return {
     ...rest,
     status,
+    ...effortColumns(status, input),
     ...getStatusDates(status, { attemptedOn, solvedOn, reviseOn }, today),
   };
 }
@@ -442,6 +457,8 @@ async function saveTracking(
     attemptedOn: DayString | null;
     solvedOn: DayString | null;
     reviseOn: DayString | null;
+    solvedHow: SolveMethod | null;
+    attempts: number | null;
   }) => Partial<typeof userProblems.$inferInsert> & TrackedState,
   today: DayString,
 ) {
@@ -515,10 +532,37 @@ export async function setProblemStatus(
       tx,
       userId,
       problemId,
-      (current) => ({ status, ...getStatusDates(status, current, today) }),
+      (current) => ({
+        status,
+        ...effortColumns(status, current),
+        ...getStatusDates(status, current, today),
+      }),
       today,
     );
   });
+}
+
+/** Records how much help a solved problem took. */
+export async function setSolveMethod(
+  db: Database,
+  userId: string,
+  problemId: string,
+  solvedHow: SolveMethod | null,
+) {
+  const [updated] = await db
+    .update(userProblems)
+    .set({ solvedHow })
+    .where(
+      and(
+        eq(userProblems.userId, userId),
+        eq(userProblems.problemId, problemId),
+        eq(userProblems.status, "solved"),
+      ),
+    )
+    .returning({ id: userProblems.id });
+  if (!updated) {
+    throw new UserFacingError("Mark the problem as solved first.");
+  }
 }
 
 /** Changes a problem the user added, together with their record of it. */

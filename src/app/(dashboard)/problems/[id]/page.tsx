@@ -1,7 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Brain, ExternalLink, NotebookPen, Pencil } from "lucide-react";
+import {
+  Brain,
+  ExternalLink,
+  NotebookPen,
+  NotebookText,
+  Pencil,
+} from "lucide-react";
 
 import { ButtonLink } from "@/components/shared/button-link";
 import { DeleteButton } from "@/components/shared/delete-button";
@@ -9,9 +15,14 @@ import { DetailList } from "@/components/shared/detail-list";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionCard } from "@/components/shared/section-card";
+import { RecommendationLinks } from "@/features/intelligence/components/recommendation-items";
+import { getRecommendations } from "@/features/intelligence/service";
+import { MistakeItems } from "@/features/mistakes/components/mistake-items";
+import { listMistakes } from "@/features/mistakes/service";
 import { listNotes } from "@/features/notes/service";
 import { deleteProblemAction } from "@/features/problems/actions";
 import { DifficultyBadge } from "@/features/problems/components/problem-badges";
+import { SolveMethodSelect } from "@/features/problems/components/solve-method-select";
 import { StatusSelect } from "@/features/problems/components/status-select";
 import { getProblem } from "@/features/problems/service";
 import { platformLabels } from "@/features/problems/types";
@@ -28,10 +39,12 @@ export default async function ProblemPage({
 }: PageProps<"/problems/[id]">) {
   const { db, user, profile, today } = await requireUserContext();
   const id = await requireIdParam(params);
-  const [problem, notes, revisions] = await Promise.all([
+  const [problem, notes, revisions, mistakes, similar] = await Promise.all([
     getProblem(db, user.id, id),
     listNotes(db, user.id, { problemId: id }),
     listHistory(db, user.id, { problemId: id }),
+    listMistakes(db, user.id, { problemId: id }),
+    getRecommendations(db, user.id, today, { problemId: id }),
   ]);
   if (!problem) notFound();
 
@@ -139,6 +152,50 @@ export default async function ProblemPage({
               />
             )}
           </SectionCard>
+          <SectionCard
+            title="Mistakes"
+            description={
+              mistakes.total > mistakes.items.length
+                ? `The latest ${mistakes.items.length} of ${mistakes.total}.`
+                : undefined
+            }
+            action={
+              <ButtonLink
+                href={`/preparation/mistake-journal/new?problem=${id}`}
+                variant="link"
+                size="sm"
+              >
+                Record a mistake
+              </ButtonLink>
+            }
+          >
+            {mistakes.items.length ? (
+              <MistakeItems mistakes={mistakes.items} />
+            ) : (
+              <EmptyState
+                icon={NotebookText}
+                title="No mistakes recorded"
+                description="If something went wrong, write down why, so it does not happen twice."
+              />
+            )}
+          </SectionCard>
+          {similar?.items.length ? (
+            <SectionCard
+              title="Similar problems"
+              description="The closest ones that you have not solved."
+              action={
+                <ButtonLink
+                  href={`/preparation/similar-problems?problem=${id}`}
+                  variant="link"
+                  size="sm"
+                >
+                  Show more
+                </ButtonLink>
+              }
+            >
+              <RecommendationLinks items={similar.items.slice(0, 3)} />
+            </SectionCard>
+          ) : null}
           {revisions.items.length ? (
             <SectionCard
               title="Revision history"
@@ -169,12 +226,37 @@ export default async function ProblemPage({
                 label: "Difficulty",
                 value: <DifficultyBadge difficulty={problem.difficulty} />,
               },
+              ...(problem.status === "solved"
+                ? [
+                    {
+                      label: "How you solved it",
+                      value: (
+                        <SolveMethodSelect
+                          problemId={id}
+                          title={problem.title}
+                          solvedHow={problem.solvedHow}
+                        />
+                      ),
+                    },
+                  ]
+                : []),
+              ...(problem.status === "not_started"
+                ? []
+                : [{ label: "Attempts", value: problem.attempts }]),
               { label: "Platform", value: platformLabels[problem.platform] },
               {
                 label: "Topics",
                 value: problem.topics.map(({ name }) => name).join(", "),
               },
               { label: "Primary pattern", value: problem.patternName },
+              {
+                label: "Mastery patterns",
+                value: similar?.anchorPatterns
+                  .map(({ name }) => name)
+                  .join(", ") || (
+                  <span className="text-muted-foreground">None</span>
+                ),
+              },
               { label: "Time complexity", value: problem.timeComplexity },
               { label: "Space complexity", value: problem.spaceComplexity },
               {

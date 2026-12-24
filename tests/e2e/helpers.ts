@@ -6,7 +6,12 @@ const folder = `test-results/auth-${Number(process.env.E2E_SLOT) || 0}`;
 export const STATE_FILE = `${folder}/state.json`;
 export const RECORDS_FILE = `${folder}/records.json`;
 
-export type Records = { problem: string; note: string; roadmap: string };
+export type Records = {
+  problem: string;
+  note: string;
+  roadmap: string;
+  mistake: string;
+};
 
 /**
  * Login attempts are limited per address, so every test gets its own. This
@@ -62,6 +67,40 @@ export async function logOut(page: Page) {
   await expect(page).toHaveURL("/login");
 }
 
+/** Records a mistake on the page that is open, and returns its address. */
+export async function recordMistake(
+  page: Page,
+  kind: string,
+  description: string,
+) {
+  await field(page, "Kind of mistake").selectOption(kind);
+  await field(page, "What went wrong").fill(description);
+  await page.getByRole("button", { name: "Record mistake" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: kind }),
+  ).toBeVisible();
+  return new URL(page.url()).pathname;
+}
+
+/** Adds a goal in the dialog that `trigger` opens. */
+export async function addGoal(
+  page: Page,
+  trigger: RegExp,
+  values: { kind?: string; amount?: string; title?: string; repeat?: string },
+) {
+  await page.getByRole("button", { name: trigger }).click();
+  const dialog = page.getByRole("dialog");
+  if (values.kind) await dialog.getByLabel("Goal").selectOption(values.kind);
+  if (values.amount)
+    await dialog.getByLabel(/^Problems to/).fill(values.amount);
+  if (values.title) {
+    await dialog.getByLabel("What you want to do").fill(values.title);
+  }
+  if (values.repeat) await dialog.getByLabel(/in a row$/).fill(values.repeat);
+  await dialog.getByRole("button", { name: "Add goal" }).click();
+  await expect(dialog).toBeHidden();
+}
+
 /** Adds a problem through the form and returns its address. */
 export async function addProblem(
   page: Page,
@@ -71,6 +110,8 @@ export async function addProblem(
     difficulty?: string;
     topic?: string;
     status?: string;
+    solvedHow?: string;
+    solvedOn?: string;
   },
 ) {
   await page.goto("/problems/new");
@@ -79,6 +120,12 @@ export async function addProblem(
   await field(page, "Difficulty").selectOption(values.difficulty ?? "Easy");
   await text(page, values.topic ?? "Arrays", { exact: true }).click();
   await field(page, "Status").selectOption(values.status ?? "Not started");
+  if (values.solvedHow) {
+    await field(page, "How you solved it (optional)").selectOption(
+      values.solvedHow,
+    );
+  }
+  if (values.solvedOn) await field(page, "Date solved").fill(values.solvedOn);
   await page.getByRole("button", { name: "Add problem" }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: values.title }),

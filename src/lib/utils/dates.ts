@@ -35,6 +35,12 @@ export function addDays(day: DayString, amount: number): DayString {
   return date.toISOString().slice(0, 10);
 }
 
+/** The Monday of the week that holds `day`. */
+export function getWeekStart(day: DayString): DayString {
+  const weekday = (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
+  return addDays(day, -weekday);
+}
+
 /** For example "23 Dec 2026". */
 export function formatDay(day: DayString) {
   return new Intl.DateTimeFormat("en-GB", {
@@ -56,6 +62,28 @@ export function formatWeekday(day: DayString) {
     timeZone: "UTC",
   }).format(date);
   return `${weekday} ${date.getUTCDate()}`;
+}
+
+/** For example "Wednesday 23 December 2026". */
+export function formatLongDay(day: DayString) {
+  return new Intl.DateTimeFormat("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  })
+    .format(new Date(`${day}T00:00:00Z`))
+    .replace(",", "");
+}
+
+/** For example "December 2026". */
+export function formatMonth(day: DayString) {
+  return new Intl.DateTimeFormat("en-GB", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${day}T00:00:00Z`));
 }
 
 /** For example "23 Dec". */

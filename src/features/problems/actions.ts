@@ -4,6 +4,7 @@ import {
   createProblemSchema,
   problemIdSchema,
   problemSearchSchema,
+  setSolveMethodSchema,
   setStatusSchema,
   updateProblemSchema,
   updateTrackingSchema,
@@ -13,6 +14,7 @@ import {
   deleteProblem,
   searchProblems,
   setProblemStatus,
+  setSolveMethod,
   updateProblem,
   updateTracking,
 } from "@/features/problems/service";
@@ -70,6 +72,15 @@ export async function setProblemStatusAction(input: unknown) {
         status,
         await getToday(db, userId),
       ),
+  );
+}
+
+export async function setSolveMethodAction(input: unknown) {
+  return runUserAction(
+    setSolveMethodSchema,
+    input,
+    async ({ db, userId }, { problemId, solvedHow }) =>
+      setSolveMethod(db, userId, problemId, solvedHow),
   );
 }
 

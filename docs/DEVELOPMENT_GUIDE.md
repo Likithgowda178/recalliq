@@ -83,7 +83,7 @@ npm run build
 npm run test:e2e
 ```
 
-They start their own database and server, with an account made for the run, and never use `.env.local`. They cover registration, login, sessions, problems, roadmaps, notes, the dashboard, revision, CSV files and the separation of users. They also open every page at 390, 820 and 1440 pixels wide in both themes. They check for sideways scrolling, console errors and accessibility problems. To run one screen size, add `-- --project=desktop`, or `tablet` or `mobile`. To run parts side by side, give each terminal its own `E2E_SLOT`, such as 1 and 2. Too many at once overload the computer, and tests then time out.
+They start their own database and server, with an account made for the run, and never use `.env.local`. They cover registration, login, sessions, problems, roadmaps, notes, the dashboard, revision, CSV files, the preparation tools, the calendar and the separation of users. They also open every page at 390, 820 and 1440 pixels wide in both themes. They check for sideways scrolling, console errors and accessibility problems. To run one screen size, add `-- --project=desktop`, or `tablet` or `mobile`. To run parts side by side, give each terminal its own `E2E_SLOT`, such as 1 and 2. Too many at once overload the computer, and tests then time out.
 
 Windows uses the installed Microsoft Edge. On other systems, run `npx playwright install chromium` once.
 

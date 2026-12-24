@@ -2,17 +2,22 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import {
+  addGoal,
   addProblem,
   expect,
   RECORDS_FILE,
+  recordMistake,
   register,
   STATE_FILE,
   test,
   type Records,
   field,
+  text,
 } from "./helpers";
 
 test("create an account with some records", async ({ page }) => {
+  // It makes many records one after the other.
+  test.setTimeout(120_000);
   await register(page);
 
   await addProblem(page, {
@@ -65,10 +70,43 @@ test("create an account with some records", async ({ page }) => {
   ).toBeVisible();
   const roadmap = new URL(page.url()).pathname;
 
+  // Enough practice for one pattern to get a score.
+  for (const title of ["Heap one", "Heap two", "Heap three"]) {
+    await addProblem(page, {
+      title,
+      topic: "Heap / Priority Queue",
+      status: "Solved",
+      solvedHow: "After reading a solution",
+      // Long enough ago for the progress chart.
+      solvedOn: "2020-01-01",
+    });
+  }
+  let mistake = "";
+  for (const description of ["Forgot the empty list", "Forgot one element"]) {
+    await page.goto(
+      `/preparation/mistake-journal/new?problem=${problem.split("/").pop()}`,
+    );
+    mistake = await recordMistake(page, "Edge-case failure", description);
+  }
+  await page.getByRole("link", { name: "Edit" }).click();
+  await field(page, "Prevention tip (optional)").fill("List the edge cases");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(text(page, "Earlier versions")).toBeVisible();
+
+  await page.goto("/calendar");
+  await addGoal(page, /^Add a goal for (?!this week)/, {
+    amount: "20",
+    repeat: "3",
+  });
+  await addGoal(page, /^Add a goal for this week/, {
+    kind: "Something else",
+    title: "Read about segment trees",
+  });
+
   mkdirSync(path.dirname(STATE_FILE), { recursive: true });
   await page.context().storageState({ path: STATE_FILE });
   writeFileSync(
     RECORDS_FILE,
-    JSON.stringify({ problem, note, roadmap } satisfies Records),
+    JSON.stringify({ problem, note, roadmap, mistake } satisfies Records),
   );
 });

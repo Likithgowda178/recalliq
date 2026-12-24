@@ -13,7 +13,24 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { user } from "./auth";
-import { difficulty, platform, problemStatus } from "./enums";
+import { difficulty, platform, problemStatus, solveMethod } from "./enums";
+
+/**
+ * The patterns that Pattern Mastery reports on. Reference data, loaded by
+ * `npm run db:seed`. The more specific `patterns` below belong to a group.
+ */
+export const patternGroups = pgTable("pattern_groups", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull().unique(),
+  description: text("description").notNull(),
+  position: smallint("position").notNull(),
+});
+
+const patternGroupId = () =>
+  uuid("group_id").references(() => patternGroups.id, {
+    onDelete: "set null",
+  });
 
 /** Reference data, loaded by `npm run db:seed`. */
 export const topics = pgTable("topics", {
@@ -21,6 +38,8 @@ export const topics = pgTable("topics", {
   slug: text("slug").notNull().unique(),
   name: text("name").notNull().unique(),
   position: smallint("position").notNull(),
+  /** The pattern this topic stands for, if it stands for one. */
+  groupId: patternGroupId(),
 });
 
 /** Reference data, loaded by `npm run db:seed`. */
@@ -29,6 +48,8 @@ export const patterns = pgTable("patterns", {
   slug: text("slug").notNull().unique(),
   name: text("name").notNull().unique(),
   position: smallint("position").notNull(),
+  /** Empty where no group fits, or where it depends on the problem. */
+  groupId: patternGroupId(),
 });
 
 /**
@@ -87,6 +108,26 @@ export const problemTopics = pgTable(
 );
 
 /**
+ * The patterns of catalogue problems, loaded by the seed script. Problems that
+ * users add get theirs from their topics and primary pattern.
+ */
+export const problemPatternGroups = pgTable(
+  "problem_pattern_groups",
+  {
+    problemId: uuid("problem_id")
+      .notNull()
+      .references(() => problems.id, { onDelete: "cascade" }),
+    groupId: uuid("group_id")
+      .notNull()
+      .references(() => patternGroups.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.problemId, table.groupId] }),
+    index("problem_pattern_groups_group_id_idx").on(table.groupId),
+  ],
+);
+
+/**
  * One user's progress on one problem. Dates without a time are calendar days
  * in that user's time zone, and the dashboard derives streaks from them.
  */
@@ -106,6 +147,10 @@ export const userProblems = pgTable(
       .defaultNow(),
     attemptedOn: date("attempted_on", { mode: "string" }),
     solvedOn: date("solved_on", { mode: "string" }),
+    /** Empty until the user says so. Never guessed. */
+    solvedHow: solveMethod("solved_how"),
+    /** How many tries it took, if the user counted. */
+    attempts: smallint("attempts"),
     /**
      * The next revision. There is one row for each user and problem, so a
      * problem can never have two dates waiting.
@@ -144,6 +189,14 @@ export const userProblems = pgTable(
     check(
       "user_problems_revise_on_check",
       sql`${table.reviseOn} is null or ${table.status} = 'solved'`,
+    ),
+    check(
+      "user_problems_solved_how_check",
+      sql`${table.solvedHow} is null or ${table.status} = 'solved'`,
+    ),
+    check(
+      "user_problems_attempts_check",
+      sql`${table.attempts} between 1 and 99`,
     ),
     check("user_problems_revision_step_check", sql`${table.revisionStep} >= 0`),
   ],

@@ -112,15 +112,23 @@ export function getNavigationTrail(pathname: string): Crumb[] {
     if (child) return [item, child];
   }
 
-  // Pages for one record, such as /notes/new and /notes/<id>/edit.
-  const [section, record, action] = pathname.split("/").slice(1);
-  const parent = allItems.find(({ href }) => href === `/${section}`);
-  if (!parent || !record) return [];
+  // Pages for one record, such as /notes/new and /notes/<id>/edit. The section
+  // can also be a child, as in /preparation/mistake-journal/<id>.
+  const sections = allItems.flatMap((item): Crumb[][] => [
+    ...(item.children ?? []).map((child) => [item, child]),
+    [item],
+  ]);
+  const parents = sections.find((trail) =>
+    pathname.startsWith(`${trail.at(-1)!.href}/`),
+  );
+  if (!parents) return [];
+  const { href } = parents.at(-1)!;
+  const [record, action] = pathname.slice(href.length + 1).split("/");
   if (!action && Object.hasOwn(namedPages, record)) {
-    return [parent, { title: namedPages[record], href: pathname }];
+    return [...parents, { title: namedPages[record], href: pathname }];
   }
-  const details = { title: "Details", href: `${parent.href}/${record}` };
+  const details = { title: "Details", href: `${href}/${record}` };
   return action === "edit"
-    ? [parent, details, { title: "Edit", href: pathname }]
-    : [parent, details];
+    ? [...parents, details, { title: "Edit", href: pathname }]
+    : [...parents, details];
 }

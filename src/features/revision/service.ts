@@ -13,6 +13,7 @@ import {
 } from "drizzle-orm";
 
 import { getStreaks } from "@/features/analytics/activity";
+import { listMistakes } from "@/features/mistakes/service";
 import { PROBLEM_NOT_FOUND } from "@/features/problems/service";
 import { getSchedulingRules } from "@/features/revision/rules";
 import {
@@ -243,13 +244,14 @@ export async function getAnswers(
     );
   if (!tracking) throw new UserFacingError(PROBLEM_NOT_FOUND);
 
-  const [topicRows, notes] = await Promise.all([
+  const [topicRows, mistakes, notes] = await Promise.all([
     db
       .select({ name: topics.name })
       .from(problemTopics)
       .innerJoin(topics, eq(topics.id, problemTopics.topicId))
       .where(eq(problemTopics.problemId, problemId))
       .orderBy(asc(topics.position)),
+    listMistakes(db, userId, { problemId }),
     db
       .select({
         id: personalNotes.id,
@@ -266,7 +268,12 @@ export async function getAnswers(
       .orderBy(desc(personalNotes.updatedAt))
       .limit(10),
   ]);
-  return { ...tracking, topics: topicRows.map(({ name }) => name), notes };
+  return {
+    ...tracking,
+    topics: topicRows.map(({ name }) => name),
+    mistakes: mistakes.items,
+    notes,
+  };
 }
 
 export type Answers = Awaited<ReturnType<typeof getAnswers>>;

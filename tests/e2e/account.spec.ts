@@ -59,7 +59,13 @@ test("profile and theme are saved to the account", async ({
 }) => {
   const account = await register(page);
   await page.goto("/settings");
-  await field(page, "Display name").fill("Asha Rao");
+  // The form can still be loading, which would mix the old and the new name.
+  await expect(async () => {
+    await field(page, "Display name").fill("Asha Rao");
+    await expect(field(page, "Display name")).toHaveValue("Asha Rao", {
+      timeout: 500,
+    });
+  }).toPass();
   await field(page, "College (optional)").fill("Test College");
   await field(page, "Graduation year (optional)").fill("1800");
   await page.getByRole("button", { name: "Save profile" }).click();

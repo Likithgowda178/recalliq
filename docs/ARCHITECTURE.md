@@ -38,7 +38,8 @@ src/
     shared/            Reusable components used by several features
   config/              Site settings and the navigation list
   features/            analytics, auth, calendar, dashboard, data-transfer,
-                       landing, notes, problems, revision, roadmaps, settings
+                       intelligence, landing, mistakes, notes, problems,
+                       revision, roadmaps, settings
   hooks/               Hooks shared between features
   lib/actions/         The wrapper around every server action
   lib/auth/            Better Auth setup and session helpers
@@ -59,7 +60,7 @@ Create these when they get their first real file. Git does not store empty folde
 
 ```text
 src/
-  features/            intelligence, ai-revision
+  features/            ai-revision
 ```
 
 ## Boundaries
@@ -86,17 +87,20 @@ Route handlers:
 
 ## Database
 
-| Table                                                      | Holds                                                                                                                   |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `user`, `session`, `account`, `verification`, `rate_limit` | Managed by Better Auth. Password hashes are in `account`                                                                |
-| `user_profile`                                             | College, graduation year, daily target, time zone, theme, revision intervals                                            |
-| `topics`, `patterns`                                       | Fixed lists, loaded by the seed script                                                                                  |
-| `problems`, `problem_topics`                               | What a problem is. Without an owner it is part of the shared, read-only catalogue. With an owner only that user sees it |
-| `user_problems`                                            | One user's progress on a problem: status, dates, pattern, complexities, remarks, next revision and its step             |
-| `revision_history`                                         | One row for each completed revision, with its rating, due date and next date                                            |
-| `roadmaps`, `roadmap_sections`, `roadmap_problems`         | Curated roadmaps have no owner. Custom ones have one. Problems are linked, never copied                                 |
-| `user_roadmaps`                                            | Which roadmaps a user follows                                                                                           |
-| `personal_notes`                                           | Notes the user wrote. AI-generated notes will get their own table                                                       |
+| Table                                                      | Holds                                                                                                                                                              |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `user`, `session`, `account`, `verification`, `rate_limit` | Managed by Better Auth. Password hashes are in `account`                                                                                                           |
+| `user_profile`                                             | College, graduation year, daily target, time zone, theme, revision intervals                                                                                       |
+| `pattern_groups`, `problem_pattern_groups`                 | The 16 patterns that are scored, and which of them each catalogue problem uses. Loaded by the seed script. `topics` and `patterns` point to a group where one fits |
+| `mistakes`, `mistake_versions`                             | The mistake journal, and the text of each mistake before every edit                                                                                                |
+| `study_goals`                                              | Goals for a day or a week. Progress is counted and never stored                                                                                                    |
+| `topics`, `patterns`                                       | Fixed lists, loaded by the seed script                                                                                                                             |
+| `problems`, `problem_topics`                               | What a problem is. Without an owner it is part of the shared, read-only catalogue. With an owner only that user sees it                                            |
+| `user_problems`                                            | One user's progress on a problem: status, dates, pattern, complexities, remarks, how it was solved, attempts, next revision and its step                           |
+| `revision_history`                                         | One row for each completed revision, with its rating, due date and next date                                                                                       |
+| `roadmaps`, `roadmap_sections`, `roadmap_problems`         | Curated roadmaps have no owner. Custom ones have one. Problems are linked, never copied                                                                            |
+| `user_roadmaps`                                            | Which roadmaps a user follows                                                                                                                                      |
+| `personal_notes`                                           | Notes the user wrote. AI-generated notes will get their own table                                                                                                  |
 
 Deleting an account deletes everything that belongs to it.
 
@@ -128,6 +132,44 @@ The intervals are 1, 3, 7, 14, 30 and 60 days. Each user can change them under S
 - **Solved problems without a date** come from imports, from before this stage, or from a user who removed the date. Daily Revision offers to spread them out, a daily target at a time.
 
 Recall mode does not send topics, pattern, complexity, remarks or notes to the browser until the user asks for them.
+
+## Intelligent preparation
+
+`features/intelligence` calculates everything on this page from `user_problems` and `revision_history`. Nothing is stored, no AI is used and nothing is random. `mastery.ts`, `recommendations.ts` and `readiness.ts` are plain functions with their weights at the top, and the explanations in the app read the same constants. `service.ts` loads the data for them.
+
+**Patterns.** Every catalogue problem was assigned to patterns by hand in `scripts/seed/problem-patterns.ts`. This is an editorial judgement. 15 problems, mostly about bits, maths and matrices, fit none of the 16 patterns and have none. A problem that a user added gets its patterns from its topics. The primary pattern a user picks always counts too.
+
+**Mastery score** of a pattern or topic, out of 100:
+
+| Part                 | Share | Measured by                                                                                         |
+| -------------------- | ----- | --------------------------------------------------------------------------------------------------- |
+| Independent solving  | 25    | On your own 1, with hints 0.5, after reading a solution 0                                           |
+| Revision performance | 20    | The average of all ratings: Easy 1, Needed hints 0.5, Forgot 0                                      |
+| Problem coverage     | 20    | Points of solved problems (easy 1, medium 2, hard 3) out of 12                                      |
+| Latest confidence    | 15    | The latest rating of each revised problem                                                           |
+| Attempts needed      | 10    | 1 for the first try, 0.25 less for each further one, at least 0.25. Attempted and unsolved counts 0 |
+| Difficulty reached   | 10    | Medium 1 and hard 2, out of 5                                                                       |
+
+The averages weigh easy, medium and hard problems 1, 2 and 3. A part without data is left out and the others share its weight. There is no score before 3 solved problems that have a rating or a record of how they were solved. From 75 a pattern is strong, and below 50 it is weak.
+
+**Progress over time** is calculated from the dates of solved problems and revisions. How a problem was solved and its number of attempts have no date, so changing them also changes earlier weeks.
+
+**Similar problems** get up to 100 points: shared patterns 30, shared topics 20, a weak pattern 20, recent mistakes 10, difficulty 10, a followed roadmap 5, started 5. The problem is compared with the one the user chose, or with the last 5 they solved. Below 3 solved problems the page shows easier roadmap problems and says that they are not personal. Solved problems and second copies with the same title are left out. Refresh shows the next 6 in the same order.
+
+**Readiness score:** pattern mastery 25, topic coverage 20, independent solving 20, revision performance 15, difficulty mix 10, consistency 10. It needs 20 solved problems, 5 core topics, 10 revisions and 10 problems with a record of how they were solved. The page says that the score predicts and guarantees nothing.
+
+## Mistake journal
+
+A mistake can belong to a problem, a topic, both or neither, and a problem can have many. When an edit changes the text, kind or tags, the old state is first copied to `mistake_versions`, in the same transaction. No code changes a version. Deleting the mistake deletes its versions as well. If its problem is deleted, the mistake keeps the title.
+
+A mistake counts for its own topic, or else for each topic of its problem. It is repeated when the same kind happened in the same topic more than once. In Daily Revision, mistakes are only sent to the browser with the other answers.
+
+## Study calendar
+
+- **Planned revisions** are read from `user_problems.revise_on`. The calendar has no revision dates of its own, so there cannot be a second schedule. Overdue ones are shown on today.
+- **Completed work** comes from the same query as Analytics.
+- **Goals** to solve or revise count that work and complete themselves. Any other goal is ticked off by the user. A goal is missed when its last day is over in the user's time zone.
+- **Limits:** one target of each kind for a day or week, which a unique index guarantees. Goals cannot start in the past, and a goal that is over can only be deleted, or ticked off if it has no target.
 
 ## Statistics
 
@@ -173,7 +215,7 @@ Striver A2Z, Striver SDE Sheet, Striver 75, Love Babbar 450 and LeetCode Top Int
 
 **Login attempts are limited per network address.** The address comes from the `x-forwarded-for` header, so a deployment must sit behind a proxy that sets it, as hosting platforms do.
 
-**Layout state comes from the browser.** Screen width, theme, sidebar choice and today's date are unknown on the server. Components that need them use `useSyncExternalStore`, so the first render matches the server and then updates. On a tablet the sidebar briefly starts open for this reason.
+**Layout state comes from the browser.** Screen width, theme and sidebar choice are unknown on the server. Components that need them use `useSyncExternalStore`, so the first render matches the server and then updates. On a tablet the sidebar briefly starts open for this reason.
 
 **`npm run test:e2e` tests the production build.** It uses ports 3100 and 5434, so it can run beside the development server.
 

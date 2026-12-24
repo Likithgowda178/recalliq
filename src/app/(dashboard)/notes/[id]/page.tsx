@@ -11,6 +11,8 @@ import { Markdown } from "@/components/shared/markdown";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionCard } from "@/components/shared/section-card";
 import { Card, CardContent } from "@/components/ui/card";
+import { MistakeItems } from "@/features/mistakes/components/mistake-items";
+import { listMistakes } from "@/features/mistakes/service";
 import { deleteNoteAction } from "@/features/notes/actions";
 import { FavoriteButton } from "@/features/notes/components/favorite-button";
 import { getNote } from "@/features/notes/service";
@@ -25,6 +27,9 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
   const id = await requireIdParam(params);
   const note = await getNote(db, user.id, id);
   if (!note) notFound();
+  const mistakes = note.problemId
+    ? await listMistakes(db, user.id, { problemId: note.problemId })
+    : null;
 
   return (
     <>
@@ -83,15 +88,22 @@ export default async function NotePage({ params }: PageProps<"/notes/[id]">) {
           </SectionCard>
         }
       >
-        <Card>
-          <CardContent>
-            {note.content.trim() ? (
-              <Markdown>{note.content}</Markdown>
-            ) : (
-              <p className="text-muted-foreground">This note is empty.</p>
-            )}
-          </CardContent>
-        </Card>
+        <div className="space-y-4">
+          <Card>
+            <CardContent>
+              {note.content.trim() ? (
+                <Markdown>{note.content}</Markdown>
+              ) : (
+                <p className="text-muted-foreground">This note is empty.</p>
+              )}
+            </CardContent>
+          </Card>
+          {mistakes?.items.length ? (
+            <SectionCard title="Mistakes with this problem">
+              <MistakeItems mistakes={mistakes.items} />
+            </SectionCard>
+          ) : null}
+        </div>
       </GuideLayout>
     </>
   );

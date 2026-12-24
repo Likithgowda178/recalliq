@@ -6,6 +6,7 @@ import {
   platformLabels,
   platforms,
   problemStatuses,
+  solveMethods,
 } from "@/features/problems/types";
 import { isDay } from "@/lib/utils/dates";
 
@@ -49,11 +50,22 @@ const detailsShape = {
     .transform((ids) => [...new Set(ids)]),
 };
 
+const optionalSolveMethod = z
+  .union([z.literal(""), z.enum(solveMethods, "Choose an option.")])
+  .transform((value) => value || null);
+
 /** One person's record of the problem. */
 const trackingShape = {
   status: z.enum(problemStatuses, "Choose a status."),
   solvedOn: optionalDay,
   reviseOn: optionalDay,
+  solvedHow: optionalSolveMethod.default(null),
+  attempts: z
+    .string()
+    .trim()
+    .regex(/^([1-9]\d?)?$/, "Enter a whole number from 1 to 99.")
+    .transform((value) => (value ? Number(value) : null))
+    .default(null),
   patternId: optionalId,
   timeComplexity: optionalText(60),
   spaceComplexity: optionalText(60),
@@ -99,6 +111,11 @@ export const updateTrackingSchema = z.object({
 export const setStatusSchema = z.object({
   problemId: z.uuid(),
   status: z.enum(problemStatuses),
+});
+
+export const setSolveMethodSchema = z.object({
+  problemId: z.uuid(),
+  solvedHow: optionalSolveMethod,
 });
 
 export const problemIdSchema = z.uuid();

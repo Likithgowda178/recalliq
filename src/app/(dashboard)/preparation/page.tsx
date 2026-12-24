@@ -4,12 +4,31 @@ import { ChevronRight } from "lucide-react";
 
 import { PageHeader } from "@/components/shared/page-header";
 import { preparationItems } from "@/config/navigation";
-import { requireUser } from "@/lib/auth/session";
+import { getInterviewReadiness } from "@/features/intelligence/service";
+import { getMistakeStatistics } from "@/features/mistakes/service";
+import { requireUserContext } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Intelligent Preparation" };
 
 export default async function PreparationPage() {
-  await requireUser();
+  const { db, user, today } = await requireUserContext();
+  const [{ patterns, result, requirements }, mistakes] = await Promise.all([
+    getInterviewReadiness(db, user.id, today),
+    getMistakeStatistics(db, user.id, today),
+  ]);
+  const scored = patterns.filter(({ assessment }) => assessment.score !== null);
+  const met = requirements.filter(({ value, target }) => value >= target);
+  /** Where the user stands with each tool. */
+  const states: Record<string, string> = {
+    "/preparation/pattern-mastery": `${scored.length} of ${patterns.length} patterns have a score`,
+    "/preparation/mistake-journal":
+      mistakes.total === 1
+        ? "1 mistake recorded"
+        : `${mistakes.total} mistakes recorded`,
+    "/preparation/interview-readiness": result
+      ? `Readiness ${result.score} of 100`
+      : `${met.length} of ${requirements.length} requirements for a score met`,
+  };
 
   return (
     <>
@@ -33,6 +52,11 @@ export default async function PreparationPage() {
                 <span className="mt-1 block text-sm text-pretty text-muted-foreground">
                   {description}
                 </span>
+                {states[href] ? (
+                  <span className="mt-2 block text-sm font-medium">
+                    {states[href]}
+                  </span>
+                ) : null}
               </span>
               <ChevronRight
                 className="mt-0.5 size-4 shrink-0 text-muted-foreground"

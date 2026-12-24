@@ -15,6 +15,13 @@
       "when": 1798047806023,
       "tag": "0001_revision_history",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798050436773,
+      "tag": "0002_intelligent_preparation",
+      "breakpoints": true
     }
   ]
 }

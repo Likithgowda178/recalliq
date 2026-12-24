@@ -5,6 +5,7 @@ import { importFields } from "@/features/data-transfer/import-fields";
 import {
   difficultyLabels,
   platformLabels,
+  solveMethodLabels,
   statusLabels,
 } from "@/features/problems/types";
 import { confidenceLabels } from "@/features/revision/types";
@@ -67,6 +68,8 @@ async function exportProblems(db: Database, userId: string, timeZone: string) {
       timeComplexity: userProblems.timeComplexity,
       spaceComplexity: userProblems.spaceComplexity,
       remarks: userProblems.remarks,
+      solvedHow: userProblems.solvedHow,
+      attempts: userProblems.attempts,
       addedAt: userProblems.createdAt,
       times: history.times,
       lastOn: history.lastOn,
@@ -86,6 +89,8 @@ async function exportProblems(db: Database, userId: string, timeZone: string) {
       "Times revised",
       "Last revised",
       "Last rating",
+      "How solved",
+      "Attempts",
     ],
     rows.map((row) => [
       row.title,
@@ -105,6 +110,8 @@ async function exportProblems(db: Database, userId: string, timeZone: string) {
       row.times ?? 0,
       row.lastOn,
       row.lastRating && confidenceLabels[row.lastRating],
+      row.solvedHow && solveMethodLabels[row.solvedHow],
+      row.attempts,
     ]),
   );
 }

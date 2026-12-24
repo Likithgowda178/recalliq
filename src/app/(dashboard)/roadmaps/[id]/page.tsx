@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, ListPlus, Map, Pencil } from "lucide-react";
 
@@ -88,6 +89,19 @@ export default async function RoadmapPage({
             )}
           </CardContent>
         </Card>
+      ) : null}
+
+      {next ? (
+        <p className="mb-4 text-sm text-muted-foreground">
+          Not sure where to go on?{" "}
+          <Link
+            href={`/preparation/similar-problems?roadmap=${id}`}
+            className="text-primary underline underline-offset-4"
+          >
+            See which of these problems suit you best
+          </Link>
+          .
+        </p>
       ) : null}
 
       {total === 0 ? (

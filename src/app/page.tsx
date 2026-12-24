@@ -103,9 +103,7 @@ export default function HomePage() {
             What RecallIQ helps you do
           </h2>
           <p className="mt-2 max-w-reading text-muted-foreground">
-            Tracking, roadmaps and notes work today. Automatic revision
-            schedules, analytics and interview preparation are still being
-            built.
+            Everything here works from your own practice, without any AI.
           </p>
           <ul className="mt-8 grid gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
             {features.map(({ title, description, icon: Icon, href }) => (

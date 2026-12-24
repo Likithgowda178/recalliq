@@ -1,8 +1,9 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { getAnalytics, getWeekStart } from "@/features/analytics/service";
+import { getAnalytics } from "@/features/analytics/service";
 import { getDashboard } from "@/features/dashboard/service";
+import { createMistake } from "@/features/mistakes/service";
 import { createNote } from "@/features/notes/service";
 import {
   createProblem,
@@ -25,7 +26,7 @@ import type { Confidence } from "@/features/revision/types";
 import { updateRevisionIntervals } from "@/features/settings/service";
 import { revisionHistory, userProblems } from "@/lib/db/schema";
 import type { Database } from "@/lib/db/types";
-import { addDays } from "@/lib/utils/dates";
+import { addDays, getWeekStart } from "@/lib/utils/dates";
 
 import { seedReferenceData } from "../../scripts/seed/seed";
 import {
@@ -303,15 +304,33 @@ describe("lists, summary and recall", () => {
       tags: [],
       isFavorite: false,
     });
+    await createMistake(
+      db,
+      alice,
+      {
+        category: "logic_error",
+        description: "Popped the wrong end",
+        understanding: null,
+        prevention: null,
+        problemId: id,
+        topicId: null,
+        tags: [],
+        occurredOn: TODAY,
+      },
+      TODAY,
+    );
     const recall = await getRecall(db, alice, TODAY, id);
     expect(recall).toMatchObject({
       remaining: 1,
       intervals: { easy: 3, needed_hints: 1, forgot: 1 },
     });
-    expect(JSON.stringify(recall)).not.toMatch(/heap|log k|Keep k|Arrays/);
+    expect(JSON.stringify(recall)).not.toMatch(
+      /heap|log k|Keep k|Arrays|Popped/,
+    );
     expect(await getAnswers(db, alice, id)).toMatchObject({
       remarks: "Use a heap",
       topics: ["Arrays"],
+      mistakes: [{ description: "Popped the wrong end" }],
       notes: [{ content: "Keep k items" }],
     });
   });

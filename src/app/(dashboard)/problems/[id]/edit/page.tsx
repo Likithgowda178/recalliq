@@ -50,6 +50,8 @@ export default async function EditProblemPage({
           status: problem.status,
           solvedOn: problem.solvedOn ?? "",
           reviseOn: problem.reviseOn ?? "",
+          solvedHow: problem.solvedHow ?? "",
+          attempts: problem.attempts?.toString() ?? "",
           patternId: problem.patternId ?? "",
           timeComplexity: problem.timeComplexity ?? "",
           spaceComplexity: problem.spaceComplexity ?? "",

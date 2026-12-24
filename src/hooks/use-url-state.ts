@@ -1,6 +1,12 @@
 "use client";
 
-import { useOptimistic, useRef, useState, useTransition } from "react";
+import {
+  useEffect,
+  useOptimistic,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { useRouter } from "next/navigation";
 
 type Changes = Record<string, string>;
@@ -21,11 +27,16 @@ export function useUrlState() {
     NO_CHANGES,
     (current, changes: Changes) => ({ ...current, ...changes }),
   );
+  // The address of a change that is still loading. It is a ref because a
+  // delayed search calls the `update` of an earlier render.
   const target = useRef<string>(undefined);
+  useEffect(() => {
+    if (!isPending) target.current = undefined;
+  }, [isPending]);
 
   function update(changes: Changes) {
     // Build on a change that is still loading, or it would be lost.
-    const url = new URL((isPending && target.current) || window.location.href);
+    const url = new URL(target.current ?? window.location.href);
     // Any change of filter or order starts again from the first page.
     if (!("page" in changes)) url.searchParams.delete("page");
     for (const [name, value] of Object.entries(changes)) {

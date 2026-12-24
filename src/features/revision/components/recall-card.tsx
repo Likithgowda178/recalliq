@@ -13,6 +13,7 @@ import { ProgressMeter } from "@/components/shared/progress-meter";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { MistakeItems } from "@/features/mistakes/components/mistake-items";
 import { DifficultyBadge } from "@/features/problems/components/problem-badges";
 import { platformLabels } from "@/features/problems/types";
 import {
@@ -117,7 +118,7 @@ export function RecallCard({ recall, doneToday, dueText }: RecallCardProps) {
           </div>
         </SectionCard>
         {answers ? (
-          <SavedAnswers answers={answers} />
+          <SavedAnswers answers={answers} problemId={problem.id} />
         ) : (
           <SectionCard
             title="Your saved solution"
@@ -199,9 +200,26 @@ export function RecallCard({ recall, doneToday, dueText }: RecallCardProps) {
   );
 }
 
-function SavedAnswers({ answers }: { answers: Answers }) {
+function SavedAnswers({
+  answers,
+  problemId,
+}: {
+  answers: Answers;
+  problemId: string;
+}) {
   return (
-    <SectionCard title="Your saved solution">
+    <SectionCard
+      title="Your saved solution"
+      action={
+        <ButtonLink
+          href={`/preparation/mistake-journal/new?problem=${problemId}`}
+          variant="link"
+          size="sm"
+        >
+          Record a mistake
+        </ButtonLink>
+      }
+    >
       <div className="space-y-6">
         <DetailList
           items={[
@@ -215,6 +233,12 @@ function SavedAnswers({ answers }: { answers: Answers }) {
           <section>
             <h3 className="mb-1 font-medium">Your remarks</h3>
             <p className="break-words whitespace-pre-wrap">{answers.remarks}</p>
+          </section>
+        ) : null}
+        {answers.mistakes.length ? (
+          <section>
+            <h3 className="mb-1 font-medium">Mistakes you made here</h3>
+            <MistakeItems mistakes={answers.mistakes} />
           </section>
         ) : null}
         {answers.notes.map((note) => (

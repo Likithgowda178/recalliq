@@ -18,6 +18,8 @@ import { SectionCard } from "@/components/shared/section-card";
 import { StatTile } from "@/components/shared/stat-tile";
 import { StepsList } from "@/components/shared/steps-list";
 import { Card, CardContent } from "@/components/ui/card";
+import { GoalList } from "@/features/calendar/components/goal-list";
+import { getCurrentGoals } from "@/features/calendar/service";
 import { DifficultyBadge } from "@/features/problems/components/problem-badges";
 import { firstParam, parsePage } from "@/features/problems/list-params";
 import { HistoryList } from "@/features/revision/components/history-list";
@@ -89,12 +91,14 @@ export default async function RevisionPage({
     revisionViews.find((option) => option === requested) ?? "due";
   const page = parsePage(params.page);
 
-  const [summary, list, history] = await Promise.all([
+  const [summary, goals, list, history] = await Promise.all([
     getRevisionSummary(db, user.id, today),
+    getCurrentGoals(db, user.id, today),
     view === "history" ? null : listRevisions(db, user.id, today, view, page),
     view === "history" ? listHistory(db, user.id, { page }) : null,
   ]);
   const shown = list ?? history!;
+  const revisionGoals = goals.filter(({ kind }) => kind === "revise");
 
   return (
     <>
@@ -145,6 +149,23 @@ export default async function RevisionPage({
                 />
               </SectionCard>
             ) : null}
+            <SectionCard
+              title="Revision goals"
+              action={
+                <ButtonLink href="/calendar" variant="link" size="sm">
+                  Open calendar
+                </ButtonLink>
+              }
+            >
+              {revisionGoals.length ? (
+                <GoalList goals={revisionGoals} today={today} isCompact />
+              ) : (
+                <p className="text-muted-foreground">
+                  The calendar shows which days have revisions, and you can set
+                  a goal for a day or a week there.
+                </p>
+              )}
+            </SectionCard>
             <SectionCard
               title="How revision works"
               action={

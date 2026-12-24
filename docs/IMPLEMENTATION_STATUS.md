@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 2026-12-23
+Last updated: 2026-12-24
 
 ## Stage 1: project foundation
 
@@ -63,6 +63,31 @@ Known limits:
 - Reminders are not sent, because there is no email service.
 - Excel shortens cells above 32,767 characters, so very long notes are complete in the file but not in Excel.
 
+## Stage 5: intelligent preparation
+
+Complete. This is Development Prompt 3. The rules are described in the [architecture](ARCHITECTURE.md#intelligent-preparation). Like the stages before, it has not run against Neon.
+
+| Area                | What works                                                                                            |
+| ------------------- | ----------------------------------------------------------------------------------------------------- |
+| Pattern mastery     | 16 patterns, scores with their parts, levels, 8 weeks of progress, suggestions                        |
+| Mistake journal     | Create, edit with earlier versions, delete, 9 kinds, tags, search, filters, repeated mistakes, topics |
+| Similar problems    | Ranked suggestions with reasons, for one problem or from the user's history, filters, refresh         |
+| Interview readiness | Score with 6 parts, requirements before it, weak areas, priorities, topics and patterns               |
+| Study calendar      | Month and week, planned revisions, completed work, daily and weekly goals, missed goals               |
+| Problem tracker     | How a problem was solved, and the number of attempts                                                  |
+| Connections         | Dashboard, problems, roadmaps, daily revision, analytics and notes show and link to the new modules   |
+
+An existing database needs `npm run db:migrate` and then `npm run db:seed`, or no catalogue problem has a pattern.
+
+Known limits:
+
+- Problems solved before this stage have no record of how they were solved. Until they are revised or that is filled in, their patterns have no score.
+- The patterns of catalogue problems are an editorial choice. Prefix sum has only 3 of them.
+- The weights are reasoned choices and not the result of research.
+- The CSV export has the two new columns. The import does not read them.
+- Attempts are a number the user types. The app cannot see submissions on other sites.
+- The calendar sends no reminders.
+
 ## Not started
 
-Pattern mastery, mistake journal, similar problems, interview readiness, study sessions in the calendar, and AI Revision Studio. Their pages exist and say that they are not available yet.
+AI Revision Studio. Its page exists and says that it is not available yet.

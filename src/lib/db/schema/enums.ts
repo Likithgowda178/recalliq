@@ -17,6 +17,25 @@ export const difficulties = ["easy", "medium", "hard"] as const;
 export const problemStatuses = ["not_started", "attempted", "solved"] as const;
 /** How well a revision went, from best to worst. */
 export const confidenceRatings = ["easy", "needed_hints", "forgot"] as const;
+/** How much help solving a problem took, from least to most. */
+export const solveMethods = [
+  "independent",
+  "with_hints",
+  "from_solution",
+] as const;
+export const mistakeCategories = [
+  "conceptual",
+  "wrong_approach",
+  "logic_error",
+  "implementation_error",
+  "edge_case",
+  "time_limit",
+  "memory_limit",
+  "complexity",
+  "debugging",
+] as const;
+export const goalKinds = ["solve", "revise", "custom"] as const;
+export const goalPeriods = ["day", "week"] as const;
 export const roadmapCategories = [
   "full_course",
   "interview_prep",
@@ -29,5 +48,9 @@ export const platform = pgEnum("platform", platforms);
 export const difficulty = pgEnum("difficulty", difficulties);
 export const problemStatus = pgEnum("problem_status", problemStatuses);
 export const confidenceRating = pgEnum("confidence_rating", confidenceRatings);
+export const solveMethod = pgEnum("solve_method", solveMethods);
+export const mistakeCategory = pgEnum("mistake_category", mistakeCategories);
+export const goalKind = pgEnum("goal_kind", goalKinds);
+export const goalPeriod = pgEnum("goal_period", goalPeriods);
 export const roadmapCategory = pgEnum("roadmap_category", roadmapCategories);
 export const themePreference = pgEnum("theme_preference", themePreferences);

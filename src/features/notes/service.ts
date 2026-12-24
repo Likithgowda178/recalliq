@@ -120,10 +120,11 @@ export async function getNote(db: Database, userId: string, noteId: string) {
 
 export type NoteDetails = NonNullable<Awaited<ReturnType<typeof getNote>>>;
 
-async function checkLinks(
+/** Refuses links to problems the user cannot see and to unknown topics. */
+export async function checkLinks(
   db: Database,
   userId: string,
-  { problemId, topicId }: Pick<NoteInput, "problemId" | "topicId">,
+  { problemId, topicId }: { problemId: string | null; topicId: string | null },
 ) {
   if (problemId) {
     const [found] = await db

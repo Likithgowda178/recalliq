@@ -5,7 +5,9 @@ import {
   getUrlKey,
 } from "../../src/features/problems/problem-url";
 import {
+  patternGroups,
   patterns,
+  problemPatternGroups,
   problems,
   problemTopics,
   roadmapProblems,
@@ -16,7 +18,13 @@ import {
 } from "../../src/lib/db/schema";
 import type { Database } from "../../src/lib/db/types";
 import lists from "./leetcode-lists.json";
-import { curatedRoadmaps, patternData, topicData } from "./reference-data";
+import { problemPatterns } from "./problem-patterns";
+import {
+  curatedRoadmaps,
+  patternData,
+  patternGroupData,
+  topicData,
+} from "./reference-data";
 
 type ListedProblem = {
   slug: string;
@@ -33,16 +41,43 @@ type ListedSection = { title: string; problems: string[] };
  */
 export async function seedReferenceData(database: Database) {
   return database.transaction(async (db) => {
+    const groups = await db
+      .insert(patternGroups)
+      .values(patternGroupData.map((row, position) => ({ ...row, position })))
+      .onConflictDoUpdate({
+        target: patternGroups.slug,
+        set: {
+          name: sql`excluded.name`,
+          description: sql`excluded.description`,
+          position: sql`excluded.position`,
+        },
+      })
+      .returning({ id: patternGroups.id, slug: patternGroups.slug });
+    const groupIds = new Map(groups.map(({ slug, id }) => [slug, id]));
+    const groupId = (slug: string) => {
+      const id = groupIds.get(slug);
+      if (!id) throw new Error(`Unknown pattern group: ${slug}`);
+      return id;
+    };
+
     for (const [table, rows] of [
       [topics, topicData],
       [patterns, patternData],
     ] as const) {
       await db
         .insert(table)
-        .values(rows.map((row, position) => ({ ...row, position })))
+        .values(
+          rows.map(({ slug, name, group }, position) => ({
+            slug,
+            name,
+            position,
+            groupId: group ? groupId(group) : null,
+          })),
+        )
         .onConflictDoUpdate({
           target: table.slug,
           set: {
+            groupId: sql`excluded.group_id`,
             name: sql`excluded.name`,
             position: sql`excluded.position`,
           },
@@ -100,6 +135,19 @@ export async function seedReferenceData(database: Database) {
         ),
       )
       .onConflictDoNothing();
+
+    // Users cannot change these rows, so they are replaced as a whole.
+    await db.delete(problemPatternGroups);
+    await db.insert(problemPatternGroups).values(
+      listed.flatMap(({ slug }) => {
+        const assigned = problemPatterns[slug];
+        if (!assigned) throw new Error(`No patterns listed for: ${slug}`);
+        return assigned.map((group) => ({
+          problemId: problemId(slug),
+          groupId: groupId(group),
+        }));
+      }),
+    );
 
     const roadmapLists = lists.roadmaps as Record<string, ListedSection[]>;
     for (const [position, roadmap] of curatedRoadmaps.entries()) {

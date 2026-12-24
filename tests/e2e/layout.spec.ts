@@ -32,7 +32,12 @@ const routes = [
   "/preparation/mistake-journal",
   "/preparation/similar-problems",
   "/preparation/interview-readiness",
+  "/preparation/pattern-mastery/heap",
+  "/preparation/mistake-journal/new",
+  "/preparation/mistake-journal?q=nothing-has-this-text",
+  "/preparation/similar-problems?weak=1",
   "/calendar",
+  "/calendar?view=week",
   "/ai-studio",
   "/settings",
   "/settings?tab=revision",
@@ -48,6 +53,8 @@ const routes = [
   "[note]",
   "[note]/edit",
   "[roadmap]",
+  "[mistake]",
+  "[mistake]/edit",
 ];
 
 const toPath = (route: string) =>

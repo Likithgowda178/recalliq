@@ -40,6 +40,8 @@ Status colours always come with a word or an icon, so meaning never depends on c
 | `SearchBar`, `FilterPanel`     | Narrowing a list                                                                                       |
 | `ProgressMeter`                | Completed work out of a total                                                                          |
 | `StackedBarChart`              | A count split into parts, by day or by name                                                            |
+| `ScoreLineChart`               | A score out of 100 over time, with a table for screen readers                                          |
+| `BarList`                      | A few counts compared with each other                                                                  |
 | `OptionCards`                  | One choice from a few, with descriptions                                                               |
 | `Notice`                       | Neutral information next to the content it applies to                                                  |
 | `ThemeSelector`                | Light, dark or system theme                                                                            |

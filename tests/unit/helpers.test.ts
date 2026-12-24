@@ -35,23 +35,18 @@ describe("getPageItems", () => {
 
 describe("month calendar", () => {
   it("covers a leap February in whole weeks from Monday", () => {
-    const weeks = getMonthWeeks({ year: 2028, month: 1 });
+    const weeks = getMonthWeeks("2028-02-17");
     const days = weeks.flat();
     expect(weeks.every((week) => week.length === 7)).toBe(true);
-    expect(days.filter(({ inMonth }) => inMonth)).toHaveLength(29);
-    expect(days[0].key).toBe("2028-01-31");
-    expect(days[1].key).toBe("2028-02-01");
+    expect(days.filter((day) => day.startsWith("2028-02"))).toHaveLength(29);
+    expect(days[0]).toBe("2028-01-31");
+    expect(days[1]).toBe("2028-02-01");
+    expect(days.at(-1)).toBe("2028-03-05");
   });
 
   it("crosses year boundaries", () => {
-    expect(shiftMonth({ year: 2026, month: 11 }, 1)).toEqual({
-      year: 2027,
-      month: 0,
-    });
-    expect(shiftMonth({ year: 2027, month: 0 }, -1)).toEqual({
-      year: 2026,
-      month: 11,
-    });
+    expect(shiftMonth("2026-12-31", 1)).toBe("2027-01-01");
+    expect(shiftMonth("2027-01-15", -1)).toBe("2026-12-01");
   });
 });
 
